@@ -1,0 +1,218 @@
+# Mixxx with a projectM visualizer
+
+This custom build of Mixxx 2.5 has a built-in music visualizer based on
+[projectM](https://github.com/projectM-visualizer/projectm) (the open-source MilkDrop). It plays
+MilkDrop presets, can build its own presets from the album art of the loaded tracks, and can be
+steered from any DJ controller: some parts with no mapping at all, others by mapping buttons and
+knobs to the `[Visualizer]` controls.
+
+Contents:
+
+1. [What is in this build](#1-what-is-in-this-build)
+2. [Building and running it](#2-building-and-running-it)
+3. [Using the visualizer](#3-using-the-visualizer)
+4. [Controlling it from a controller](#4-controlling-it-from-a-controller)
+5. [Not every controller can do everything](#5-not-every-controller-can-do-everything)
+6. [Pioneer DDJ-T1 setup](#6-pioneer-ddj-t1-setup)
+7. [Album art presets](#7-album-art-presets)
+
+---
+
+## 1. What is in this build
+
+| File(s) | What it is for |
+|---|---|
+| `src/visualizer/visualizermanager.*` | The heart of it: turns the visualizer on and off, picks presets, owns the `[Visualizer]` controls, watches the mixer (EQs, filters, effects, faders, tempo) and the loaded tracks. |
+| `src/visualizer/visualizerrenderer.*` | Runs projectM off screen and draws the mixer-driven picture effects (zoom, swirl, kaleidoscope, colour...) on top. One picture is shared by every place it is shown. |
+| `src/visualizer/visualizeraudiotap.*` | Copies the main mix out of the audio engine for projectM to listen to (hooked into `src/engine/enginemixer.cpp`). |
+| `src/visualizer/visualizersettings.*`, `visualizerknobs.h`, `visualizerlook.h` | The preferences (stored in `mixxx.cfg` under `[Visualizer]`), the list of mixer controls that can drive the picture and what they can drive. |
+| `src/visualizer/visualizerwindow.*`, `visualizertexturedrawer.*`, `src/widget/wvisualizer.*` | The visualizer's own window and the panels in the skin. |
+| `src/visualizer/albumartpreset.*` | Builds MilkDrop presets around album covers (shared with the DualAmp Android app; keep both copies identical). |
+| `src/visualizer/visualizerglew.*` | Loads the OpenGL functions projectM needs. |
+| `src/preferences/dialog/dlgprefvisualizer.*` | **Preferences > Visualizer**. |
+| `src/controllers/controlpickermenu.cpp` | Adds a **Visualizer** section to the controller Learning Wizard, so any controller can be mapped to it without editing files. |
+| `res/skins/LateNight/*`, `src/skin/legacy/*`, `src/waveform/renderers/allshader/waveformrenderbackground.*` | The VISUALIZER button in the LateNight skin's top bar, the panels, and the picture behind the waveforms. |
+| `res/controllers/Pioneer_DDJ-T1.midi.xml`, `Pioneer_DDJ-T1.js` | Mapping for the Pioneer DDJ-T1 (buttons, knobs, faders, jogs). See [section 6](#6-pioneer-ddj-t1-setup). |
+| `res/controllers/Pioneer-DDJ-T1-HID-Lights.hid.xml`, `Pioneer-DDJ-T1-HID-Lights.js` | Drives the DDJ-T1's lights, which only listen on its HID interface. |
+| `tools/DDJ-T1-LightTest.ps1` | Stand-alone test for the DDJ-T1 lights (no Mixxx needed). |
+
+It needs **libprojectM 4.1.8 with two small patches** (in the projectM checkout next to Mixxx,
+branch `mixxx-dualamp-patches`): rendering into a framebuffer chosen by Mixxx, and 16 fine
+frequency bands for the album art presets. It also needs GLEW.
+
+## 2. Building and running it
+
+On the development PC everything sits in `C:\mixxx-dev`:
+
+| | |
+|---|---|
+| `build-projectm.bat` | Builds the patched projectM into `deps\projectm-install` (only needed when projectM changes). |
+| `build.bat` | Builds Mixxx (`build.bat reconfigure` to start the configuration over). The projectM and GLEW DLLs are copied next to `mixxx.exe`. |
+| `Mixxx-Visualizer.bat` | **Starts this build** with your normal Mixxx settings and library. Close the regular Mixxx first: both use the same settings folder and the same controller. |
+| `deps\presets` | The bundled preset packs (`cream-of-the-crop`) and their textures. |
+
+The built program is `mixxx\build\x64-portable\mixxx.exe`.
+
+## 3. Using the visualizer
+
+- **VISUALIZER** in the skin's top bar turns it on. Right-click it to switch views: its own window,
+  above the waveforms, below the waveforms, behind the waveforms (as their live background) or
+  above the library.
+- **Preferences > Visualizer** has everything else: the default view, preset folders, timing,
+  reactivity, quality, album art, what each mixer control does to the picture, and what makes it
+  change preset.
+- In the visualizer window: double-click or **F** = fullscreen, **Esc** = leave fullscreen,
+  **N** / Right = next preset, **P** / Left = previous, **R** = random, **L** = lock.
+
+## 4. Controlling it from a controller
+
+There are two ways, and they work together.
+
+### 4a. Mixer controls: no mapping needed
+
+The visualizer listens to Mixxx's own mixer controls. So **whatever your controller already controls
+through its normal mapping also changes the visualizer**; there is nothing to map.
+
+**The picture** (in **Preferences > Visualizer > Mixer controls change the picture**): each of these
+mixer controls can be set to change one thing about the picture, or nothing:
+
+| Mixer control | Default | Counts only while... |
+|---|---|---|
+| EQ LOW / MID / HIGH | zoom / colour strength / brightness | the deck is playing (averaged over playing decks, weighted by volume) |
+| Filter knob, left (decks 1/3) and right (decks 2/4) | colour shift | that deck's filter (quick effect) is on |
+| FX1 and FX2 effect knobs 1, 2 and 3 | swirl, ripple, kaleidoscope | that effect is on and its unit is assigned to a playing deck |
+| FX1 and FX2 dry/wet | strength of that unit's knobs | its unit is assigned to a playing deck |
+| Tempo slider, left and right | nothing | the deck is playing |
+
+The things a control can change: zoom, rotation, swirl, ripple, kaleidoscope, colour shift,
+colour strength, brightness, reactivity, plus three "strength" settings (overall, FX1, FX2) that
+scale how much the other controls do. Several controls can change the same thing; their effects add
+up. Each picture effect also has its own strength slider, and there is a master strength.
+
+**Preset changes** (in **Change the preset when...**): loading a track, pushing a channel fader all
+the way up, turning an EQ knob, moving a channel fader (left, right or all channels), and a change
+in how many decks are playing (each number of playing decks can even have its own preset folder).
+A minimum time between changes keeps a knob turn from flipping through many presets.
+
+### 4b. `[Visualizer]` controls: map any button or knob
+
+These work like any other Mixxx control. The easiest way to map them:
+**Preferences > Controllers > (your controller) > Learning Wizard**, pick the control from the
+**Visualizer** section, then press or turn the button or knob on your controller.
+
+| Control | Type | What it does |
+|---|---|---|
+| `enabled` | button (toggle) | visualizer on / off |
+| `next_view` | button | next view (own window, above / below / behind the waveforms, above the library); turns it on if it is off |
+| `placement` | value 0-4 | the current view (for scripts) |
+| `fullscreen` | button (toggle) | its own window fullscreen |
+| `next_preset`, `prev_preset`, `random_preset` | button | change preset (with album art: change style) |
+| `lock` | button (toggle) | keep the current preset; the timer and triggers are ignored |
+| `reactivity` | knob, 0-3 (1 = normal) | how strongly it reacts to the music |
+| `next_source` | button | step through MilkDrop presets, album art, both |
+| `next_art_style` | button | step through the album art styles |
+| `source` | value 0-2 | 0 = presets, 1 = album art, 2 = both taking turns (for scripts) |
+| `art_style` | value 0-4 | 0 = cover, 1 = melt, 2 = kaleidoscope, 3 = tunnel, 4 = living photo (for scripts) |
+| `preset_count` | read-only | number of presets in the folder in use |
+
+Mapped by hand in a `.midi.xml` file, a button that changes preset looks like this
+(use your controller's status and note numbers):
+
+```xml
+<control>
+    <group>[Visualizer]</group>
+    <key>next_preset</key>
+    <description>Visualizer: next preset</description>
+    <status>0x96</status>
+    <midino>0x46</midino>
+    <options>
+        <normal/>
+    </options>
+</control>
+```
+
+From a controller script (JavaScript):
+
+```js
+engine.setValue("[Visualizer]", "next_preset", 1);       // next preset
+engine.setValue("[Visualizer]", "source", 1);            // album art
+engine.setValue("[Visualizer]", "reactivity", 1.5);      // react 50 % more
+var on = engine.getValue("[Visualizer]", "enabled");    // e.g. to light a button
+engine.makeConnection("[Visualizer]", "lock", function (value) { /* update an LED */ });
+```
+
+A good place for visualizer controls is a **shift layer**: e.g. Shift + browse buttons for
+next / previous preset, Shift + a pad for lock, Shift + a spare knob for reactivity. That way they
+never get in the way of mixing.
+
+## 5. Not every controller can do everything
+
+Controllers differ, so how much of the visualizer you can steer from yours depends on what it has.
+The visualizer simply uses what is there:
+
+| Your controller has... | What you get |
+|---|---|
+| Channel faders | Fader-pushed-to-max and fader-moved preset changes; the playing-deck count (deck folders, panel height); album art following the deck you hear most |
+| A crossfader | Album art follows (and blends) the decks the crossfader lets through |
+| EQ knobs | Zoom / colour / brightness (or whatever you choose) per band; EQ preset triggers |
+| Filter knobs | Colour shift (or any picture effect) while the filter is on |
+| Effect units with knobs | Swirl / ripple / kaleidoscope (or anything else), scaled by the dry/wet |
+| Tempo sliders | Any picture effect you assign (off by default) |
+| Spare buttons, pads or a shift layer | Direct `[Visualizer]` control: on/off, views, presets, lock, source, album art style |
+| A spare knob | Reactivity |
+| Nothing mappable (keyboard and mouse only) | The skin button, the keyboard keys in the visualizer window, and the preferences |
+
+A 2-deck controller without effect knobs still drives zoom, colour and brightness from its EQs and
+changes presets with its faders. A big 4-deck controller can steer nearly everything. Whatever your
+controller is missing simply does nothing; the defaults for the rest still apply.
+
+## 6. Pioneer DDJ-T1 setup
+
+The DDJ-T1 was made for Traktor. It shows up in Mixxx as two devices, and each gets its own
+mapping:
+
+1. **Pioneer DDJ-T1 (MIDI)**: in **Preferences > Controllers**, choose the MIDI device and load
+   the **Pioneer DDJ-T1** mapping (`Pioneer_DDJ-T1.midi.xml` + `Pioneer_DDJ-T1.js`, based on the
+   community mapping by kumy and sibelius84). It handles the buttons, knobs, faders and jog wheels
+   for all four decks and both effect units. Tick **Enabled**.
+2. **DDJ-T1 HID**: choose the HID device and load **Pioneer DDJ-T1 (HID lights)**
+   (`Pioneer-DDJ-T1-HID-Lights.*`). The DDJ-T1 ignores light messages on its MIDI port; this mapping
+   drives its LEDs over HID, the way Traktor does (play, cue, sync, loops, hot cues, FX, the jog
+   light...). Decks A/C share the left LEDs and B/D the right ones; each side shows the deck you
+   last touched. Settings at the top of the `.js` file: brightness and what the jog light does
+   (`"pulse"` on the beat, `"spin"` with the track, or `"on"`). Tick **Enabled**.
+
+With the default visualizer settings, the DDJ-T1 then steers it like this, with no extra mapping:
+EQ LOW / MID / HIGH = zoom / colour strength / brightness, the filter knobs = colour shift,
+FX1 / FX2 knobs = swirl / ripple / kaleidoscope with the dry/wet knob as their strength, and the
+channel faders change presets (when pushed all the way up). Change any of that in
+**Preferences > Visualizer**. To also put the `[Visualizer]` buttons on the DDJ-T1, use the
+Learning Wizard on the MIDI device (section 4b).
+
+**Light test without Mixxx:** close Traktor and Mixxx, then run
+
+```
+powershell -ExecutionPolicy Bypass -File tools\DDJ-T1-LightTest.ps1           (all lights on, then off)
+powershell -ExecutionPolicy Bypass -File tools\DDJ-T1-LightTest.ps1 -Walk     (each byte in turn)
+powershell -ExecutionPolicy Bypass -File tools\DDJ-T1-LightTest.ps1 -JogRing  (the jog light's 16 levels)
+```
+
+## 7. Album art presets
+
+**Preferences > Visualizer > Album art** turns the covers of the loaded tracks into visualizer
+presets that still react to the music.
+
+- **Show:** MilkDrop presets, album art, or both taking turns (`[Visualizer],source`). Tracks
+  without a cover use the presets until a cover turns up.
+- **Covers from:** the deck you hear most, a blend of every deck you can hear (by volume and
+  crossfader), or always one deck. The picture follows track loads and fader moves.
+- **Styles:** Cover, Melt, Kaleidoscope, Tunnel and Living photo (the picture itself bulges,
+  ripples, sways, splits colours and glitches with the music). Preset changes step through the
+  styles (optional). Colours for the glow and the waveform come from the cover itself.
+- **Sliders** for every element: size, bass pulse, warp, spin, trails, glow, sparkle, waveform,
+  background, colour drift, kaleidoscope slices and the six Living photo effects.
+- **Frequency detail:** lows / mids / highs, or 16 bands, so that each part of the picture follows
+  its own frequencies. The 16 bands need the patched projectM; MilkDrop presets always use lows,
+  mids and highs, because they are written for those three.
+
+The mixer-driven picture effects (section 4a) work on album art presets too.

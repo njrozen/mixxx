@@ -47,6 +47,8 @@ class VisualizerWindow;
 ///                           2 = both, taking turns (see VisualizerSource)
 ///   art_style      0..4     album art style: 0 = cover, 1 = melt, 2 = kaleidoscope, 3 = tunnel,
 ///                           4 = living photo
+///   next_source    button   step through the sources (for controller buttons)
+///   next_art_style button   step through the album art styles (for controller buttons)
 ///   show_above, show_below, show_above_library, show_waveform_area
 ///                  read-only, used by the skin to show its panels
 /// These can be mapped to any MIDI/HID controller like any other Mixxx control.
@@ -137,6 +139,7 @@ class VisualizerManager : public QObject {
     double deckLoudness(int deckIndex) const;
 
     // Album art presets
+    void setSource(int source);
     void requestCover(int deckIndex, const TrackPointer& pTrack);
     bool stepArtStyle(Step step);
     std::vector<albumart::Layer> artLayers(QStringList* pTitles);
@@ -163,6 +166,8 @@ class VisualizerManager : public QObject {
     std::unique_ptr<ControlObject> m_pPresetCount;
     std::unique_ptr<ControlObject> m_pSource;
     std::unique_ptr<ControlObject> m_pArtStyle;
+    std::unique_ptr<ControlPushButton> m_pNextSource;
+    std::unique_ptr<ControlPushButton> m_pNextArtStyle;
     std::unique_ptr<ControlObject> m_pShowAbove;
     std::unique_ptr<ControlObject> m_pShowBelow;
     std::unique_ptr<ControlObject> m_pShowAboveLibrary;

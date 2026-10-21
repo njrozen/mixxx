@@ -293,9 +293,10 @@ DlgPrefVisualizer::DlgPrefVisualizer(QWidget* pParent, UserSettingsPointer pConf
                "N / Right = next preset, P / Left = previous, R = random, L = lock. "
                "Double-click a visualizer panel inside Mixxx to show it fullscreen in its own window. "
                "Right-click the VISUALIZER button to switch between the views.<br>"
-               "Controllers can use the [Visualizer] controls: enabled, placement, next_view, fullscreen, next_preset, "
-               "prev_preset, random_preset, lock, reactivity, source (0 = presets, 1 = album art, 2 = both) "
-               "and art_style (0 = cover, 1 = melt, 2 = kaleidoscope, 3 = tunnel, 4 = living photo)."));
+               "Any controller can be mapped to the visualizer: in Preferences > Controllers, the "
+               "Learning Wizard has a Visualizer section (on/off, views, fullscreen, presets, lock, reactivity, "
+               "source and album art style). The mixer controls chosen above need no mapping at all. "
+               "See VISUALIZER.md for details."));
     pHelp->setWordWrap(true);
     pPage->addWidget(pHelp);
     pPage->addStretch();

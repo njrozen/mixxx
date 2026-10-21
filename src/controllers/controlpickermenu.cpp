@@ -46,6 +46,7 @@ ControlPickerMenu::ControlPickerMenu(QWidget* pParent)
     m_otherGroupsTrMap.insert("Skin", tr("Skin"));
     m_otherGroupsTrMap.insert("Library", m_libraryStr);
     m_otherGroupsTrMap.insert("Controller", tr("Controller"));
+    m_otherGroupsTrMap.insert("Visualizer", tr("Visualizer"));
     // TODO(ronso0) "translate" legacy 'Master' to 'Main' in main branch?
     m_otherGroupsTrMap.insert("Master", "Master");
 
@@ -1593,6 +1594,73 @@ ControlPickerMenu::ControlPickerMenu(QWidget* pParent)
             tr("Record Mix"),
             tr("Start/stop recording your mix."),
             pGuiMenu);
+
+    // projectM visualizer (see VISUALIZER.md), so any controller can be
+    // mapped to it with the MIDI Learning Wizard.
+    QMenu* pVisualizerMenu = addSubmenu(tr("Visualizer"));
+    addControl("[Visualizer]",
+            "enabled",
+            tr("Visualizer On/Off"),
+            tr("Turn the visualizer on or off"),
+            pVisualizerMenu);
+    addControl("[Visualizer]",
+            "next_view",
+            tr("Visualizer Next View"),
+            tr("Own window, above / below / behind the waveforms, above the library"),
+            pVisualizerMenu);
+    addControl("[Visualizer]",
+            "fullscreen",
+            tr("Visualizer Fullscreen"),
+            tr("Show the visualizer window fullscreen or not"),
+            pVisualizerMenu);
+    pVisualizerMenu->addSeparator();
+    addControl("[Visualizer]",
+            "next_preset",
+            tr("Visualizer Next Preset"),
+            tr("Next preset (album art: next style)"),
+            pVisualizerMenu);
+    addControl("[Visualizer]",
+            "prev_preset",
+            tr("Visualizer Previous Preset"),
+            tr("Previous preset (album art: previous style)"),
+            pVisualizerMenu);
+    addControl("[Visualizer]",
+            "random_preset",
+            tr("Visualizer Random Preset"),
+            tr("Random preset (album art: random style)"),
+            pVisualizerMenu);
+    addControl("[Visualizer]",
+            "lock",
+            tr("Visualizer Lock Preset"),
+            tr("Keep the current preset; timer and triggers are ignored"),
+            pVisualizerMenu);
+    addControl("[Visualizer]",
+            "reactivity",
+            tr("Visualizer Reactivity"),
+            tr("How strongly the picture reacts to the music (knob)"),
+            pVisualizerMenu,
+            true);
+    pVisualizerMenu->addSeparator();
+    addControl("[Visualizer]",
+            "next_source",
+            tr("Visualizer Next Source"),
+            tr("Step through MilkDrop presets, album art, both"),
+            pVisualizerMenu);
+    addControl("[Visualizer]",
+            "next_art_style",
+            tr("Visualizer Next Album Art Style"),
+            tr("Step through cover, melt, kaleidoscope, tunnel, living photo"),
+            pVisualizerMenu);
+    addControl("[Visualizer]",
+            "source",
+            tr("Visualizer Source (value, for scripts)"),
+            tr("0 = MilkDrop presets, 1 = album art, 2 = both taking turns"),
+            pVisualizerMenu);
+    addControl("[Visualizer]",
+            "art_style",
+            tr("Visualizer Album Art Style (value, for scripts)"),
+            tr("0 = cover, 1 = melt, 2 = kaleidoscope, 3 = tunnel, 4 = living photo"),
+            pVisualizerMenu);
 }
 
 ControlPickerMenu::~ControlPickerMenu() {

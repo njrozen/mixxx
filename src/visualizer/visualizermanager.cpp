@@ -105,6 +105,8 @@ VisualizerManager::VisualizerManager(UserSettingsPointer pConfig,
     m_pSource->set(m_settings.source);
     m_pArtStyle = std::make_unique<ControlObject>(ConfigKey(kGroup, "art_style"));
     m_pArtStyle->set(m_settings.artStyle);
+    m_pNextSource = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "next_source"));
+    m_pNextArtStyle = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "next_art_style"));
     m_pShowAbove = std::make_unique<ControlObject>(ConfigKey(kGroup, "show_above"));
     m_pShowAbove->setReadOnly();
     m_pShowBelow = std::make_unique<ControlObject>(ConfigKey(kGroup, "show_below"));
@@ -147,15 +149,26 @@ VisualizerManager::VisualizerManager(UserSettingsPointer pConfig,
         }
     });
     connect(m_pSource.get(), &ControlObject::valueChanged, this, [this](double v) {
-        m_settings.source = qBound(0, static_cast<int>(v), 2);
-        m_pConfig->setValue(ConfigKey(kGroup, QStringLiteral("Source")), m_settings.source);
-        m_artFailed = false;
-        m_artTurn = true;
-        if (m_pRenderer) {
-            changePreset(Step::Next);
-        }
+        setSource(static_cast<int>(v));
     });
     connect(m_pArtStyle.get(), &ControlObject::valueChanged, this, [this](double) {
+        if (m_showingArt) {
+            showArt(true, true);
+        }
+    });
+    // Buttons that step through the source and the album art styles (a
+    // controller button cannot set the numbers above).
+    connect(m_pNextSource.get(), &ControlObject::valueChanged, this, [this](double v) {
+        if (v > 0) {
+            setSource((m_settings.source + 1) % 3);
+        }
+    });
+    connect(m_pNextArtStyle.get(), &ControlObject::valueChanged, this, [this](double v) {
+        if (v <= 0) {
+            return;
+        }
+        const int style = qBound(0, static_cast<int>(m_pArtStyle->get()), albumart::kStyleCount - 1);
+        m_pArtStyle->set((style + 1) % albumart::kStyleCount);
         if (m_showingArt) {
             showArt(true, true);
         }
@@ -976,6 +989,17 @@ VisualizerLook VisualizerManager::computeLook() {
 }
 
 // ---- Album art presets ----
+
+void VisualizerManager::setSource(int source) {
+    m_settings.source = qBound(0, source, 2);
+    m_pSource->set(m_settings.source);
+    m_pConfig->setValue(ConfigKey(kGroup, QStringLiteral("Source")), m_settings.source);
+    m_artFailed = false;
+    m_artTurn = true;
+    if (m_pRenderer) {
+        changePreset(Step::Next);
+    }
+}
 
 double VisualizerManager::deckLoudness(int deckIndex) const {
     const DeckWatch& watch = *m_decks[deckIndex];
