@@ -21,6 +21,7 @@
 #include "preferences/usersettings.h"
 #include "util/defs.h"
 #include "util/sample.h"
+#include "visualizer/visualizeraudiotap.h"
 
 namespace {
 const QString kAppGroup = QStringLiteral("[App]");
@@ -810,6 +811,9 @@ void EngineMixer::process(const int iBufferSize) {
         if (m_pVumeter != nullptr) {
             m_pVumeter->process(m_main.data(), iBufferSize);
         }
+
+        // Feed the visualizer what the main output is playing.
+        VisualizerAudioTap::write(m_main.data(), static_cast<int>(iFrames));
     }
 
     if (m_pMainMonoMixdown->toBool()) {

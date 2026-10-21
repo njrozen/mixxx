@@ -71,6 +71,7 @@
 #include "widget/wslidercomposed.h"
 #include "widget/wspinny.h"
 #include "widget/wspinnyglsl.h"
+#include "widget/wvisualizer.h"
 #include "widget/wsplitter.h"
 #include "widget/wstarrating.h"
 #include "widget/wstatuslight.h"
@@ -607,6 +608,8 @@ QList<QWidget*> LegacySkinParser::parseNode(const QDomElement& node) {
         result = wrapWidget(parseEffectButtonParameterName(node));
     } else if (nodeName == "Spinny") {
         result = wrapWidget(parseSpinny(node));
+    } else if (nodeName == "Visualizer") {
+        result = wrapWidget(parseVisualizer(node));
     } else if (nodeName == "Time") {
         result = wrapWidget(parseLabelWidget<WTime>(node));
     } else if (nodeName == "RecordingDuration") {
@@ -1389,6 +1392,38 @@ QWidget* LegacySkinParser::parseSpinny(const QDomElement& node) {
     pSpinny->installEventFilter(m_pControllerManager->getControllerLearningEventFilter());
     pSpinny->Init();
     return pSpinny;
+}
+
+QWidget* LegacySkinParser::parseVisualizer(const QDomElement& node) {
+#ifdef MIXXX_USE_QML
+    if (CmdlineArgs::Instance().isQml()) {
+        return nullptr;
+    }
+#endif
+    auto* pWaveformWidgetFactory = WaveformWidgetFactory::instance();
+    if (CmdlineArgs::Instance().getSafeMode() ||
+            (!pWaveformWidgetFactory->isOpenGlAvailable() &&
+                    !pWaveformWidgetFactory->isOpenGlesAvailable())) {
+        return nullptr;
+    }
+    // See parseSpinny() for why the widget is created without a parent on X11.
+    QWidget* pParent = (qApp->platformName() == QLatin1String("xcb")) ? nullptr : m_pParent;
+    auto* pVisualizer = new WVisualizer(pParent);
+    if (!pParent) {
+        pVisualizer->setParent(m_pParent);
+    }
+    commonWidgetSetup(node, pVisualizer);
+    // Draw in step with the spinnies and waveforms.
+    connect(pWaveformWidgetFactory,
+            &WaveformWidgetFactory::renderSpinnies,
+            pVisualizer,
+            &WVisualizer::render);
+    connect(pWaveformWidgetFactory,
+            &WaveformWidgetFactory::swapSpinnies,
+            pVisualizer,
+            &WVisualizer::swap);
+    pVisualizer->installEventFilter(m_pKeyboard);
+    return pVisualizer;
 }
 
 QWidget* LegacySkinParser::parseVuMeter(const QDomElement& node) {

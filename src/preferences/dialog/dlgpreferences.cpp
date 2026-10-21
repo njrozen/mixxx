@@ -29,6 +29,7 @@
 #include "preferences/dialog/dlgprefinterface.h"
 #include "preferences/dialog/dlgprefmixer.h"
 #include "preferences/dialog/dlgprefwaveform.h"
+#include "preferences/dialog/dlgprefvisualizer.h"
 
 #ifdef __BROADCAST__
 #include "preferences/dialog/dlgprefbroadcast.h"
@@ -164,6 +165,12 @@ DlgPreferences::DlgPreferences(
                               new DlgPrefWaveform(this, m_pConfig, pLibrary),
                               new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type)),
                 tr("Waveforms"),
+                "ic_preferences_waveforms.svg");
+
+        addPageWidget(PreferencesPage(
+                              new DlgPrefVisualizer(this, m_pConfig),
+                              new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type)),
+                tr("Visualizer"),
                 "ic_preferences_waveforms.svg");
     }
 
