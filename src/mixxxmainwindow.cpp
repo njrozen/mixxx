@@ -31,6 +31,7 @@
 #include "dialog/dlgkeywheel.h"
 #include "moc_mixxxmainwindow.cpp"
 #include "preferences/dialog/dlgpreferences.h"
+#include "visualizer/visualizermanager.h"
 #ifdef __BROADCAST__
 #include "broadcast/broadcastmanager.h"
 #endif
@@ -303,6 +304,10 @@ void MixxxMainWindow::initialize() {
     }
 #endif
 
+    // The [Visualizer] controls must exist before the skin binds its button to them.
+    m_pVisualizerManager = std::make_unique<VisualizerManager>(
+            m_pCoreServices->getSettings(), m_pCoreServices->getPlayerManager());
+
     WaveformWidgetFactory::createInstance(); // takes a long time
     WaveformWidgetFactory::instance()->setConfig(m_pCoreServices->getSettings());
     WaveformWidgetFactory::instance()->startVSync(m_pGuiTick, m_pVisualsManager, false);
@@ -316,6 +321,11 @@ void MixxxMainWindow::initialize() {
             &MixxxMainWindow::skinLoaded,
             WaveformWidgetFactory::instance(),
             &WaveformWidgetFactory::slotSkinLoaded);
+
+    connect(this,
+            &MixxxMainWindow::skinLoaded,
+            m_pVisualizerManager.get(),
+            &VisualizerManager::onSkinLoaded);
 
     // Initialize preference dialog
     m_pPrefDlg = new DlgPreferences(
@@ -543,6 +553,9 @@ MixxxMainWindow::~MixxxMainWindow() {
 
     qDebug() << t.elapsed(false).debugMillisWithUnit() << "deleting DlgPreferences";
     delete m_pPrefDlg;
+
+    qDebug() << t.elapsed(false).debugMillisWithUnit() << "deleting VisualizerManager";
+    m_pVisualizerManager.reset();
 
     m_pCoreServices->getControlIndicatorTimer()->setLegacyVsyncEnabled(false);
 

@@ -240,6 +240,12 @@ void Tooltips::addStandardTooltips() {
             << tr("Microphone")
             << tr("Show/hide the Microphone section.");
 
+    add("visualizer_enabled")
+            << tr("Visualizer")
+            << QString("%1: %2").arg(leftClick, tr("Turn the music visualizer on/off (in the default view)."))
+            << QString("%1: %2").arg(rightClick, tr("Switch view: own window, above / below / behind the waveforms, above the library."))
+            << tr("Settings are in Preferences > Visualizer.");
+
     add("show_samplers")
             << tr("Sampler")
             << tr("Show/hide the Sampler section.");

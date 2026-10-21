@@ -28,6 +28,7 @@
 #include "util/parented_ptr.h"
 #include "util/sample.h"
 #include "util/samplebuffer.h"
+#include "visualizer/visualizeraudiotap.h"
 
 namespace {
 const QString kAppGroup = QStringLiteral("[App]");
@@ -770,6 +771,9 @@ void EngineMixer::process(const std::size_t bufferSize) {
         if (m_pVumeter != nullptr) {
             m_pVumeter->process(m_main.data(), bufferSize);
         }
+
+        // Feed the visualizer what the main output is playing.
+        VisualizerAudioTap::write(m_main.data(), static_cast<int>(iFrames));
 
         // Handle mono mixdown for the main output and booth.
         // Headphone mixdown is handled separately since they have more

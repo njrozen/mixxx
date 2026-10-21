@@ -463,10 +463,38 @@
                       <Layout>vertical</Layout>
                       <SizePolicy>me,me</SizePolicy>
                       <Children>
-                        <Template src="skins:LateNight/waveforms_container.xml"/>
+                        <!-- Visualizer panel above the waveforms -->
+                        <Visualizer>
+                          <ObjectName>VisualizerAboveWaveforms</ObjectName>
+                          <Connection>
+                            <ConfigKey>[Visualizer],show_above</ConfigKey>
+                            <BindProperty>visible</BindProperty>
+                          </Connection>
+                        </Visualizer>
+
+                        <WidgetGroup>
+                          <Layout>vertical</Layout>
+                          <SizePolicy>me,me</SizePolicy>
+                          <Children>
+                            <Template src="skins:LateNight/waveforms_container.xml"/>
+                          </Children>
+                          <Connection>
+                            <ConfigKey persist="true">[Skin],show_waveforms</ConfigKey>
+                            <BindProperty>visible</BindProperty>
+                          </Connection>
+                        </WidgetGroup>
+
+                        <!-- Visualizer panel below the waveforms -->
+                        <Visualizer>
+                          <ObjectName>VisualizerBelowWaveforms</ObjectName>
+                          <Connection>
+                            <ConfigKey>[Visualizer],show_below</ConfigKey>
+                            <BindProperty>visible</BindProperty>
+                          </Connection>
+                        </Visualizer>
                       </Children>
                       <Connection>
-                        <ConfigKey persist="true">[Skin],show_waveforms</ConfigKey>
+                        <ConfigKey>[Visualizer],show_waveform_area</ConfigKey>
                         <BindProperty>visible</BindProperty>
                       </Connection>
                     </WidgetGroup>
@@ -498,6 +526,15 @@
                         <Template src="skins:LateNight/fx_rack.xml"/>
                         <Template src="skins:LateNight/samplers_rack.xml"/>
                         <Template src="skins:LateNight/mic_aux_rack.xml"/>
+
+                        <!-- Visualizer panel above the library -->
+                        <Visualizer>
+                          <ObjectName>VisualizerAboveLibrary</ObjectName>
+                          <Connection>
+                            <ConfigKey>[Visualizer],show_above_library</ConfigKey>
+                            <BindProperty>visible</BindProperty>
+                          </Connection>
+                        </Visualizer>
 
                         <SingletonContainer>
                           <ObjectName>LibrarySingleton</ObjectName>

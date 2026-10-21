@@ -1343,6 +1343,15 @@ add_library(
   src/engine/enginebuffer.cpp
   src/engine/enginedelay.cpp
   src/engine/enginemixer.cpp
+  src/visualizer/albumartpreset.cpp
+  src/visualizer/visualizeraudiotap.cpp
+  src/visualizer/visualizerglew.cpp
+  src/visualizer/visualizermanager.cpp
+  src/visualizer/visualizerrenderer.cpp
+  src/visualizer/visualizersettings.cpp
+  src/visualizer/visualizertexturedrawer.cpp
+  src/visualizer/visualizerwindow.cpp
+  src/widget/wvisualizer.cpp
   src/engine/engineobject.cpp
   src/engine/enginepregain.cpp
   src/engine/enginesidechaincompressor.cpp
@@ -1557,6 +1566,7 @@ add_library(
   src/preferences/dialog/dlgprefsounditem.ui
   src/preferences/dialog/dlgprefvinyldlg.ui
   src/preferences/dialog/dlgprefwaveform.cpp
+  src/preferences/dialog/dlgprefvisualizer.cpp
   src/preferences/dialog/dlgprefwaveformdlg.ui
   src/preferences/effectchainpresetlistmodel.cpp
   src/preferences/effectmanifesttablemodel.cpp
@@ -3095,6 +3105,26 @@ if(NOT Chromaprint_FOUND)
   fatal_error_missing_env()
 endif()
 target_link_libraries(mixxx-lib PRIVATE Chromaprint::Chromaprint)
+
+# projectM visualizer (libprojectM 4 + GLEW, built by C:\mixxx-dev\build-projectm.bat)
+set(PROJECTM_ROOT "" CACHE PATH "Install prefix of libprojectM 4")
+find_package(projectM4 REQUIRED CONFIG PATHS "${PROJECTM_ROOT}" NO_DEFAULT_PATH)
+target_link_libraries(mixxx-lib PUBLIC libprojectM::projectM GLEW::GLEW)
+if(WIN32)
+  # Ship the visualizer DLLs and the bundled preset packs next to mixxx.exe.
+  set(MIXXX_VISUALIZER_DLLS
+    "${PROJECTM_ROOT}/bin/projectM-4.dll"
+    "${PROJECTM_ROOT}/bin/glew32.dll"
+  )
+  add_custom_command(TARGET mixxx-lib POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${MIXXX_VISUALIZER_DLLS} "${CMAKE_CURRENT_BINARY_DIR}"
+    VERBATIM)
+  install(FILES ${MIXXX_VISUALIZER_DLLS} DESTINATION "${MIXXX_INSTALL_BINDIR}")
+  set(MIXXX_VISUALIZER_PRESETS "${PROJECTM_ROOT}/../presets" CACHE PATH "Folder with the bundled preset packs")
+  if(EXISTS "${MIXXX_VISUALIZER_PRESETS}")
+    install(DIRECTORY "${MIXXX_VISUALIZER_PRESETS}/" DESTINATION "${MIXXX_INSTALL_BINDIR}/visualizer")
+  endif()
+endif()
 
 # Locale Aware Compare for SQLite
 find_package(SQLite3)

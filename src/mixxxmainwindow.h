@@ -37,6 +37,8 @@ class LibraryExporter;
 /// It sets up the main window providing a menubar.
 /// For the main view, an instance of class MixxxView is
 /// created which creates your view.
+class VisualizerManager;
+
 class MixxxMainWindow : public QMainWindow {
     Q_OBJECT
   public:
@@ -140,6 +142,7 @@ class MixxxMainWindow : public QMainWindow {
     std::shared_ptr<mixxx::skin::SkinLoader> m_pSkinLoader;
     GuiTick* m_pGuiTick;
     VisualsManager* m_pVisualsManager;
+    std::unique_ptr<VisualizerManager> m_pVisualizerManager;
 
     parented_ptr<WMainMenuBar> m_pMenuBar;
 #ifdef __LINUX__
