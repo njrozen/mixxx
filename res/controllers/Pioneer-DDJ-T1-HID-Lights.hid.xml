@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MixxxControllerPreset mixxxVersion="2.4.0" schemaVersion="1">
+  <info>
+    <name>Pioneer DDJ-T1 (HID lights)</name>
+    <author>Immerse4545</author>
+    <description>Drives the DDJ-T1 LEDs over its HID interface, the way Traktor does. Enable this on the "DDJ-T1 HID" device alongside the Pioneer DDJ-T1 MIDI mapping, which keeps handling the buttons, knobs and jogs.</description>
+    <devices>
+      <product protocol="hid" vendor_id="0x08e4" product_id="0x015b" usage_page="0xffa0" usage="0x1" interface_number="0x5" />
+    </devices>
+  </info>
+  <controller id="DDJT1HID">
+    <scriptfiles>
+      <file filename="Pioneer-DDJ-T1-HID-Lights.js" functionprefix="DDJT1HID" />
+    </scriptfiles>
+  </controller>
+</MixxxControllerPreset>
