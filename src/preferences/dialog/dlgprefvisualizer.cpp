@@ -150,7 +150,9 @@ DlgPrefVisualizer::DlgPrefVisualizer(QWidget* pParent, UserSettingsPointer pConf
     m_pArtStyle->addItem(tr("Living photo: the picture itself bulges, ripples and glitches with the music"));
     pArt->addRow(tr("Style"), m_pArtStyle);
     m_pArtCycleStyles = new QCheckBox(
-            tr("Next / previous / random preset and timed changes step through the styles"));
+            tr("Lock the style: preset changes keep it, the covers still follow and blend the decks"));
+    m_pArtCycleStyles->setToolTip(tr("Off: next / previous / random preset and timed changes step "
+                                     "through the styles. Controllers: [Visualizer],art_style_lock."));
     pArt->addRow(QString(), m_pArtCycleStyles);
     m_pArtBands = new QComboBox();
     m_pArtBands->addItem(tr("3 bands: lows, mids and highs"));
@@ -368,7 +370,7 @@ void DlgPrefVisualizer::showSettings(const VisualizerSettings& s, double reactiv
     m_pSource->setCurrentIndex(qMax(0, m_pSource->findData(s.source)));
     m_pArtDecks->setCurrentIndex(qMax(0, m_pArtDecks->findData(s.artDecks)));
     m_pArtStyle->setCurrentIndex(s.artStyle);
-    m_pArtCycleStyles->setChecked(s.artCycleStyles);
+    m_pArtCycleStyles->setChecked(!s.artCycleStyles);
     m_pArtBands->setCurrentIndex(s.artParams.fineBands ? 1 : 0);
     for (int i = 0; i < albumart::kParamCount; ++i) {
         const auto param = static_cast<albumart::Param>(i);
@@ -439,7 +441,7 @@ void DlgPrefVisualizer::slotApply() {
     s.source = m_pSource->currentData().toInt();
     s.artDecks = m_pArtDecks->currentData().toInt();
     s.artStyle = m_pArtStyle->currentIndex();
-    s.artCycleStyles = m_pArtCycleStyles->isChecked();
+    s.artCycleStyles = !m_pArtCycleStyles->isChecked();
     s.artParams.fineBands = m_pArtBands->currentIndex() == 1;
     for (int i = 0; i < albumart::kParamCount; ++i) {
         const auto param = static_cast<albumart::Param>(i);

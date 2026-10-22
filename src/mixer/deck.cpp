@@ -1,5 +1,6 @@
 #include "mixer/deck.h"
 
+#include "control/controlobject.h"
 #include "moc_deck.cpp"
 
 Deck::Deck(PlayerManager* pParent,
@@ -16,5 +17,9 @@ Deck::Deck(PlayerManager* pParent,
                   handleGroup,
                   /*defaultMainMix*/ true,
                   /*defaultHeadphones*/ false,
-                  /*primaryDeck*/ true) {
+                  /*primaryDeck*/ true),
+          m_pPadMode(std::make_unique<ControlObject>(ConfigKey(getGroup(), QStringLiteral("pad_mode")))),
+          m_pMoveMode(std::make_unique<ControlObject>(ConfigKey(getGroup(), QStringLiteral("move_mode")))) {
 }
+
+Deck::~Deck() = default;

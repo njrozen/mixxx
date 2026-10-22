@@ -1647,6 +1647,11 @@ ControlPickerMenu::ControlPickerMenu(QWidget* pParent)
             tr("Step through MilkDrop presets, album art, both"),
             pVisualizerMenu);
     addControl("[Visualizer]",
+            "art_style_lock",
+            tr("Visualizer Lock Album Art Style"),
+            tr("Keep the album art style; the covers still follow and blend the decks"),
+            pVisualizerMenu);
+    addControl("[Visualizer]",
             "next_art_style",
             tr("Visualizer Next Album Art Style"),
             tr("Step through cover, melt, kaleidoscope, tunnel, living photo"),

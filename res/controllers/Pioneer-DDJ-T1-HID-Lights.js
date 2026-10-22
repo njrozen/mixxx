@@ -80,6 +80,9 @@ DDJT1HID.mixerLeds = {
     master: [0x1A, [3, 2, 1, 0]],
 };
 
+// The move panel's lights (lit on that panel; MODE only while not in beat jump mode).
+DDJT1HID.moveLeds = ["moveMode", "moveSizeLeft", "moveSizeRight", "moveBackward", "moveForward"];
+
 // Effect unit LEDs: FX1 uses byte 0x16 and FX2 byte 0x17, one bit each.
 DDJT1HID.fxUnitOffsets = [0x16, 0x17];
 DDJT1HID.fxLeds = {
@@ -191,12 +194,23 @@ DDJT1HID.connectDeck = function(deck) {
     }
     DDJT1HID.connect("[QuickEffectRack1_" + group + "]", "enabled", setLed("filterOn"));
 
-    // The MIDI mapping keeps the pads in hot cue mode, so the HOT CUE panel light stays on.
+    // Hot cue or move panel, as switched by the MIDI mapping (the deck's pad_mode control, custom build).
     DDJT1HID.decks[deck].cuePanel = true;
+    DDJT1HID.connect(group, "pad_mode", function(value) {
+        DDJT1HID.decks[deck].movePanel = value > 0;
+        DDJT1HID.decks[deck].cuePanel = !(value > 0);
+        DDJT1HID.scheduleSend();
+    });
+    // MODE lit while BWD / FWD move the loop (not a beat jump).
+    DDJT1HID.connect(group, "move_mode", function(value) {
+        DDJT1HID.decks[deck].moveMode = value > 0;
+        DDJT1HID.scheduleSend();
+    });
 
     // Anything you do on a deck's controls brings that deck to the front of its side.
     ["play", "cue_default", "rate", "jog", "scratch2_enable", "keylock", "beatloop_size",
         "loop_in", "loop_out", "reloop_toggle", "beats_translate_earlier", "beats_translate_later",
+        "pad_mode", "move_mode", "beatjump_size", "loop_start_position", "loop_end_position",
     ].forEach(function(key) {
         DDJT1HID.connect(group, key, function() {
             DDJT1HID.focusDeck(deck);
@@ -341,9 +355,16 @@ DDJT1HID.send = function() {
         const state = DDJT1HID.decks[deck];
         Object.keys(DDJT1HID.deckLeds).forEach(function(name) {
             const field = DDJT1HID.deckLeds[name];
+            // The pads show hot cues, or on the move panel which of its buttons there are.
+            let on = state[name];
+            if (DDJT1HID.moveLeds.indexOf(name) >= 0) {
+                on = state.movePanel && (name !== "moveMode" || state.moveMode);
+            } else if (name.indexOf("hotcue") === 0) {
+                on = on && !state.movePanel;
+            }
             const level = name === "playStatus"
                 ? DDJT1HID.jogLevel(deck)
-                : DDJT1HID.ledLevel(field[2], state[name]);
+                : DDJT1HID.ledLevel(field[2], on);
             DDJT1HID.setField(report, field[0] + shift, field[1], field[2], level);
         });
     });
