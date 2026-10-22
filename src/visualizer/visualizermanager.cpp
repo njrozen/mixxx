@@ -105,6 +105,9 @@ VisualizerManager::VisualizerManager(UserSettingsPointer pConfig,
     m_pSource->set(m_settings.source);
     m_pArtStyle = std::make_unique<ControlObject>(ConfigKey(kGroup, "art_style"));
     m_pArtStyle->set(m_settings.artStyle);
+    m_pArtStyleLock = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "art_style_lock"));
+    m_pArtStyleLock->setButtonMode(ControlPushButton::TOGGLE);
+    m_pArtStyleLock->set(m_settings.artCycleStyles ? 0.0 : 1.0);
     m_pNextSource = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "next_source"));
     m_pNextArtStyle = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "next_art_style"));
     m_pShowAbove = std::make_unique<ControlObject>(ConfigKey(kGroup, "show_above"));
@@ -155,6 +158,13 @@ VisualizerManager::VisualizerManager(UserSettingsPointer pConfig,
         if (m_showingArt) {
             showArt(true, true);
         }
+    });
+    // Album art style lock: preset changes keep the style, while the covers
+    // still follow (and blend) the decks. Same setting as "steps through the
+    // styles" in the preferences, the other way round.
+    connect(m_pArtStyleLock.get(), &ControlObject::valueChanged, this, [this](double v) {
+        m_settings.artCycleStyles = v <= 0;
+        m_pConfig->setValue(ConfigKey(kGroup, QStringLiteral("ArtCycleStyles")), m_settings.artCycleStyles);
     });
     // Buttons that step through the source and the album art styles (a
     // controller button cannot set the numbers above).
@@ -590,6 +600,7 @@ void VisualizerManager::reloadSettings() {
     // tweaks applied straight away.
     m_artFailed = false;
     m_pArtStyle->set(m_settings.artStyle);
+    m_pArtStyleLock->set(m_settings.artCycleStyles ? 0.0 : 1.0);
     if (static_cast<int>(m_pSource->get()) != m_settings.source) {
         m_pSource->set(m_settings.source);
         m_artTurn = true;

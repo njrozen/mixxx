@@ -44,22 +44,6 @@ DDJ.Deck = function (deckNumber, midiChannel) {
         key: 'pfl',
         type: components.Button.prototype.types.toggle,
     });
-    this.loopInButton = new components.Button({
-        midi: [0x90 + midiChannel, 0x10],
-        group: channel,
-        key: 'loop_in',
-        type: components.Button.prototype.types.toggle,
-        on: 0x7F,
-        off: 0x00,
-    });
-    this.loopOutButton = new components.Button({
-        midi: [0x90 + midiChannel, 0x11],
-        group: channel,
-        key: 'loop_out',
-        type: components.Button.prototype.types.toggle,
-        on: 0x7F,
-        off: 0x00,
-    });
 
     this.autoLoopLength = function (_, __, value, ___, ____) {
         const currentValue = engine.getParameter(channel, "beatloop_size");
@@ -150,18 +134,149 @@ DDJ.Deck = function (deckNumber, midiChannel) {
     const deck = this;
     const status = 0x90 + midiChannel;
 
-    // DELETE button (0x2D, or 0x5E while SHIFT is held): hold it and press a hot cue pad to clear that hot cue
+    // Loop points are in samples (two per stereo frame).
+    const beatSamples = function () {
+        const bpm = engine.getValue(channel, "bpm");
+        const rate = engine.getValue(channel, "track_samplerate");
+        return bpm > 0 && rate > 0 ? 60 / bpm * rate * 2 : 0;
+    };
+    // Moves the loop in or out point by `samples`, keeping in before out.
+    const moveLoopPoint = function (key, samples) {
+        const start = engine.getValue(channel, "loop_start_position");
+        const end = engine.getValue(channel, "loop_end_position");
+        if (start < 0 || end < 0 || samples === 0) {
+            return;
+        }
+        const value = Math.round((engine.getValue(channel, key) + samples) / 2) * 2;
+        const fits = key === "loop_start_position" ? value >= 0 && value < end - 64 : value > start + 64;
+        if (fits) {
+            engine.setValue(channel, key, value);
+        }
+    };
+    const press = function (key) {
+        engine.setValue(channel, key, 1);
+        engine.setValue(channel, key, 0);
+    };
+
+    // IN (IN ADJUST) and OUT (OUT ADJUST), as in the DDJ-T1 manual:
+    //  - not looping: IN sets the loop in point (and, while playing, the cue point: real-time cue);
+    //    OUT sets the loop out point and the loop starts;
+    //  - looping: IN or OUT switches fine-adjust of that point on or off; while it is on, the jog
+    //    wheel moves the point. Ending the loop (ACTIVE) ends the adjusting too.
+    this.adjust = null; // null, "in" or "out"
+    this.inButton = function (_, __, value, ___, ____) {
+        if (value === 0) {
+            return;
+        }
+        if (engine.getValue(channel, "loop_enabled")) {
+            deck.adjust = deck.adjust === "in" ? null : "in";
+            return;
+        }
+        if (engine.getValue(channel, "play")) {
+            engine.setValue(channel, "cue_set", 1);
+        }
+        press("loop_in");
+    };
+    this.outButton = function (_, __, value, ___, ____) {
+        if (value === 0) {
+            return;
+        }
+        if (engine.getValue(channel, "loop_enabled")) {
+            deck.adjust = deck.adjust === "out" ? null : "out";
+            return;
+        }
+        press("loop_out");
+    };
+    engine.makeConnection(channel, "loop_enabled", function (value) {
+        if (!value) {
+            deck.adjust = null;
+        }
+    });
+    // While adjusting, the jog wheel moves the loop point (1/64 beat per tick) instead of the track.
+    [this.pitchWheel, this.scratchWheel].forEach(function (wheel) {
+        const turn = wheel.inputWheel;
+        wheel.inputWheel = function (channelArg, control, value, statusArg, group) {
+            if (deck.adjust !== null) {
+                moveLoopPoint(deck.adjust === "in" ? "loop_start_position" : "loop_end_position",
+                    this.inValueScale(value) * beatSamples() / 64);
+                return;
+            }
+            turn.call(this, channelArg, control, value, statusArg, group);
+        };
+    });
+
+    // MOVE/HOT CUE selector (0x2A): the four pads are hot cues, or the move panel. Kept in the deck's
+    // pad_mode control (custom build), so the HID lights mapping can show it.
+    //   Move panel: pad 1 / 2 = SIZE smaller / bigger (the beat jump size), pad 3 / 4 = BWD / FWD,
+    //   MODE (the DELETE button) = what BWD / FWD move: beat jump, loop, loop in, loop out.
+    this.panelButton = function (_, __, value, ___, ____) {
+        if (value > 0) {
+            engine.setValue(channel, "pad_mode", engine.getValue(channel, "pad_mode") > 0 ? 0 : 1);
+        }
+    };
+    const movePanel = function () {
+        return engine.getValue(channel, "pad_mode") > 0;
+    };
+    const panelLeds = engine.makeConnection(channel, "pad_mode", function (value) {
+        midi.sendShortMsg(status, 0x2B, value > 0 ? 0x7F : 0x00); // MOVE
+        midi.sendShortMsg(status, 0x2C, value > 0 ? 0x00 : 0x7F); // HOT CUE
+    });
+    if (panelLeds) {
+        panelLeds.trigger();
+    }
+    this.move = function (pad) {
+        if (pad === 0) {
+            engine.setValue(channel, "beatjump_size_halve", 1);
+            return;
+        }
+        if (pad === 1) {
+            engine.setValue(channel, "beatjump_size_double", 1);
+            return;
+        }
+        const direction = pad === 3 ? 1 : -1;
+        const beats = engine.getValue(channel, "beatjump_size");
+        switch (engine.getValue(channel, "move_mode")) {
+        case 1:
+            engine.setValue(channel, "loop_move", direction * beats);
+            break;
+        case 2:
+            moveLoopPoint("loop_start_position", direction * beats * beatSamples());
+            break;
+        case 3:
+            moveLoopPoint("loop_end_position", direction * beats * beatSamples());
+            break;
+        default:
+            press(direction > 0 ? "beatjump_forward" : "beatjump_backward");
+        }
+    };
+
+    // MODE / DELETE button (0x2D, or 0x5E while SHIFT is held). Hot cues: hold it and press a pad to
+    // clear that hot cue. Move panel: each press picks the next move mode.
     this.deleteHeld = false;
     this.deleteButton = function (_, __, value, ___, ____) {
+        if (movePanel()) {
+            deck.deleteHeld = false;
+            if (value > 0) {
+                engine.setValue(channel, "move_mode", (engine.getValue(channel, "move_mode") + 1) % 4);
+            }
+            return;
+        }
         deck.deleteHeld = value > 0;
         midi.sendShortMsg(status, 0x2D, value > 0 ? 0x7F : 0x00);
         midi.sendShortMsg(status, 0x5E, value > 0 ? 0x7F : 0x00);
     };
 
-    // Hot cue pads: 1-4 unshifted, 5-8 with SHIFT (the controller sends different notes while SHIFT is held)
+    // Pads: hot cues 1-4 unshifted, 5-8 with SHIFT (the controller sends different notes while SHIFT
+    // is held); on the move panel both act as SIZE / SIZE / BWD / FWD.
     this.pads = [];
     for (let i = 1; i <= 8; i++) {
         this.pads[i] = function (_, __, value, ___, ____) {
+            if (movePanel()) {
+                if (value > 0) {
+                    deck.move((i - 1) % 4);
+                }
+                return;
+            }
             if (deck.deleteHeld) {
                 if (value > 0) {
                     engine.setValue(channel, "hotcue_" + i + "_clear", 1);
@@ -191,8 +306,6 @@ DDJ.Deck = function (deckNumber, midiChannel) {
         filterLed.trigger();
     }
 
-    // The pads are always in hot cue mode in this mapping, so light the HOT CUE indicator
-    midi.sendShortMsg(status, 0x2C, 0x7F);
 
     // when called with JavaScript's 'new' keyword, a constructor function implicitly returns 'this'
 };

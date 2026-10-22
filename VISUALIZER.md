@@ -33,6 +33,7 @@ Contents:
 | `src/controllers/controlpickermenu.cpp` | Adds a **Visualizer** section to the controller Learning Wizard, so any controller can be mapped to it without editing files. |
 | `res/skins/LateNight/*`, `src/skin/legacy/*`, `src/waveform/renderers/allshader/waveformrenderbackground.*` | The VISUALIZER button in the LateNight skin's top bar, the panels, and the picture behind the waveforms. |
 | `res/controllers/Pioneer_DDJ-T1.midi.xml`, `Pioneer_DDJ-T1.js` | Mapping for the Pioneer DDJ-T1 (buttons, knobs, faders, jogs). See [section 6](#6-pioneer-ddj-t1-setup). |
+| `src/mixer/deck.*` | Two deck controls a controller's MIDI and HID mappings can share, since they run as separate scripts: `pad_mode` (0 = hot cues, 1 = move panel) and `move_mode` (0 = beat jump, 1 = loop, 2 = loop in, 3 = loop out). The DDJ-T1 uses them for its MOVE panel and its lights. |
 | `res/controllers/Pioneer-DDJ-T1-HID-Lights.hid.xml`, `Pioneer-DDJ-T1-HID-Lights.js` | Drives the DDJ-T1's lights, which only listen on its HID interface. |
 | `tools/DDJ-T1-LightTest.ps1` | Stand-alone test for the DDJ-T1 lights (no Mixxx needed). |
 
@@ -109,6 +110,7 @@ These work like any other Mixxx control. The easiest way to map them:
 | `next_preset`, `prev_preset`, `random_preset` | button | change preset (with album art: change style) |
 | `lock` | button (toggle) | keep the current preset; the timer and triggers are ignored |
 | `reactivity` | knob, 0-3 (1 = normal) | how strongly it reacts to the music |
+| `art_style_lock` | button (toggle) | keep the album art style when the preset changes; the covers still follow and blend the decks (unlike `lock`, which freezes everything) |
 | `next_source` | button | step through MilkDrop presets, album art, both |
 | `next_art_style` | button | step through the album art styles |
 | `source` | value 0-2 | 0 = presets, 1 = album art, 2 = both taking turns (for scripts) |
@@ -182,6 +184,17 @@ mapping:
    last touched. Settings at the top of the `.js` file: brightness and what the jog light does
    (`"pulse"` on the beat, `"spin"` with the track, or `"on"`). Tick **Enabled**.
 
+The deck buttons follow the DDJ-T1 manual:
+
+- **IN (IN ADJUST):** sets the loop in point; while playing it also sets the cue point (real-time cue).
+- **OUT (OUT ADJUST):** sets the loop out point and starts the loop.
+- **While a loop plays,** IN or OUT switches fine-adjusting of that point on (press again to switch it off);
+  the jog wheel then moves the point in 1/64-beat steps. ACTIVE ends the loop and the adjusting.
+- **MOVE / HOT CUE selector:** switches the four pads between hot cues (SHIFT for 5-8; hold DELETE and press
+  a pad to clear one) and the **move panel**: pad 1 / 2 = SIZE smaller / bigger (the beat jump size),
+  pad 3 / 4 = BWD / FWD. On the move panel the MODE / DELETE button picks what BWD / FWD move: beat jump,
+  loop, loop in point, loop out point. The panel lights (HOT CUE / MOVE, MODE, SIZE, BWD / FWD) follow.
+
 With the default visualizer settings, the DDJ-T1 then steers it like this, with no extra mapping:
 EQ LOW / MID / HIGH = zoom / colour strength / brightness, the filter knobs = colour shift,
 FX1 / FX2 knobs = swirl / ripple / kaleidoscope with the dry/wet knob as their strength, and the
@@ -208,7 +221,9 @@ presets that still react to the music.
   crossfader), or always one deck. The picture follows track loads and fader moves.
 - **Styles:** Cover, Melt, Kaleidoscope, Tunnel and Living photo (the picture itself bulges,
   ripples, sways, splits colours and glitches with the music). Preset changes step through the
-  styles (optional). Colours for the glow and the waveform come from the cover itself.
+  styles, unless the style is **locked** ("Lock the style", or `[Visualizer],art_style_lock` on a
+  controller): then it stays while the covers still follow and blend the decks. Colours for the
+  glow and the waveform come from the cover itself.
 - **Sliders** for every element: size, bass pulse, warp, spin, trails, glow, sparkle, waveform,
   background, colour drift, kaleidoscope slices and the six Living photo effects.
 - **Frequency detail:** lows / mids / highs, or 16 bands, so that each part of the picture follows

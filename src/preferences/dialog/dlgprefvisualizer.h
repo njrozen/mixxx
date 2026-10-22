@@ -59,7 +59,7 @@ class DlgPrefVisualizer : public DlgPreferencePage {
     QComboBox* m_pSource; // saved with the settings; the manager updates [Visualizer],source
     QComboBox* m_pArtDecks;
     QComboBox* m_pArtStyle;
-    QCheckBox* m_pArtCycleStyles;
+    QCheckBox* m_pArtCycleStyles; // "lock the style": checked = styles do not step
     QComboBox* m_pArtBands;
     std::array<QSlider*, albumart::kParamCount> m_artParams{};
 
