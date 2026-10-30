@@ -90,16 +90,16 @@ VisualizerManager::VisualizerManager(UserSettingsPointer pConfig,
     s_pInstance = this;
 
     m_pEnabled = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "enabled"));
-    m_pEnabled->setButtonMode(ControlPushButton::TOGGLE);
+    m_pEnabled->setButtonMode(mixxx::control::ButtonMode::Toggle);
     m_pPlacement = std::make_unique<ControlObject>(ConfigKey(kGroup, "placement"), true, false, true, 0.0);
     m_pNextView = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "next_view"));
     m_pFullscreen = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "fullscreen"));
-    m_pFullscreen->setButtonMode(ControlPushButton::TOGGLE);
+    m_pFullscreen->setButtonMode(mixxx::control::ButtonMode::Toggle);
     m_pNext = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "next_preset"));
     m_pPrevious = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "prev_preset"));
     m_pRandom = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "random_preset"));
     m_pLock = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "lock"), true);
-    m_pLock->setButtonMode(ControlPushButton::TOGGLE);
+    m_pLock->setButtonMode(mixxx::control::ButtonMode::Toggle);
     m_pReactivity = std::make_unique<ControlPotmeter>(
             ConfigKey(kGroup, "reactivity"), 0.0, 3.0, false, true, false, true, 1.0);
     m_pPresetCount = std::make_unique<ControlObject>(ConfigKey(kGroup, "preset_count"));
@@ -109,7 +109,7 @@ VisualizerManager::VisualizerManager(UserSettingsPointer pConfig,
     m_pArtStyle = std::make_unique<ControlObject>(ConfigKey(kGroup, "art_style"));
     m_pArtStyle->set(m_settings.artStyle);
     m_pArtStyleLock = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "art_style_lock"));
-    m_pArtStyleLock->setButtonMode(ControlPushButton::TOGGLE);
+    m_pArtStyleLock->setButtonMode(mixxx::control::ButtonMode::Toggle);
     m_pArtStyleLock->set(m_settings.artCycleStyles ? 0.0 : 1.0);
     m_pNextSource = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "next_source"));
     m_pNextArtStyle = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "next_art_style"));

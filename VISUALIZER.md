@@ -46,8 +46,11 @@ frequency bands for the album art presets, and four "host values" (`projectm_set
 the `_hv0` shader uniform) that Mixxx sets every frame for the smooth cover blend. It also needs
 GLEW.
 
-**Stems** need Mixxx 2.6 (stem decks arrived there); this build is based on Mixxx 2.5.6, so stem
-control on the board would come with a move to 2.6.
+**Two versions.** This branch (`visualizer-2.6`, in `C:\mixxx-dev\mixxx-2.6`) is the same custom
+build on **Mixxx 2.6**, which adds **stems**: NI-format `.stem.mp4` files load with their four stems
+(drums, bass, melody, vocals), each with its own volume and mute. Mixxx 2.6 is not released yet
+(beta, the `2.6` branch), so expect the odd rough edge. The Mixxx 2.5.6 version stays in
+`C:\mixxx-dev\mixxx` (branch `visualizer-album-art`).
 
 ## 2. Building and running it
 
@@ -56,11 +59,12 @@ On the development PC everything sits in `C:\mixxx-dev`:
 | | |
 |---|---|
 | `build-projectm.bat` | Builds the patched projectM into `deps\projectm-install` (only needed when projectM changes). |
-| `build.bat` | Builds Mixxx (`build.bat reconfigure` to start the configuration over). The projectM and GLEW DLLs are copied next to `mixxx.exe`. |
-| `Mixxx-Visualizer.bat` | **Starts this build** with your normal Mixxx settings and library. Close the regular Mixxx first: both use the same settings folder and the same controller. |
+| `build-2.6.bat` | Builds this Mixxx 2.6 version, with FFmpeg and stems (`build-2.6.bat reconfigure` to start the configuration over). Its build dependencies are in `deps\buildenv-2.6`. The projectM and GLEW DLLs are copied next to `mixxx.exe`. |
+| `Mixxx-Visualizer-2.6.bat` | **Starts the 2.6 build.** It uses its own copy of your Mixxx settings and library (`settings-2.6`, made on its first start from your normal ones), because Mixxx 2.6 upgrades them and 2.5 could no longer read them. Close any other Mixxx first (same controller). |
+| `build.bat`, `Mixxx-Visualizer.bat` | The same for the Mixxx 2.5.6 version (`C:\mixxx-dev\mixxx`), with your normal Mixxx settings. |
 | `deps\presets` | The bundled preset packs (`cream-of-the-crop`) and their textures. |
 
-The built program is `mixxx\build\x64-portable\mixxx.exe`.
+The built program is `mixxx-2.6\build\x64-portable\mixxx.exe` (2.5.6: `mixxx\build\x64-portable\mixxx.exe`).
 
 ## 3. Using the visualizer
 
