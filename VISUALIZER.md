@@ -33,13 +33,21 @@ Contents:
 | `src/controllers/controlpickermenu.cpp` | Adds a **Visualizer** section to the controller Learning Wizard, so any controller can be mapped to it without editing files. |
 | `res/skins/LateNight/*`, `src/skin/legacy/*`, `src/waveform/renderers/allshader/waveformrenderbackground.*` | The VISUALIZER button in the LateNight skin's top bar, the panels, and the picture behind the waveforms. |
 | `res/controllers/Pioneer_DDJ-T1.midi.xml`, `Pioneer_DDJ-T1.js` | Mapping for the Pioneer DDJ-T1 (buttons, knobs, faders, jogs). See [section 6](#6-pioneer-ddj-t1-setup). |
-| `src/mixer/deck.*` | Two deck controls a controller's MIDI and HID mappings can share, since they run as separate scripts: `pad_mode` (0 = hot cues, 1 = move panel) and `move_mode` (0 = beat jump, 1 = loop, 2 = loop in, 3 = loop out). The DDJ-T1 uses them for its MOVE panel and its lights. |
+| `src/mixer/deck.*` | Two deck controls a controller's MIDI and HID mappings can share, since they run as separate scripts: `pad_mode` (0 = hot cues, 1 = move panel, 2 = beat loop, 3 = roll, 4 = Pad FX, 5 = sampler) and `move_mode` (0 = beat jump, 1 = loop, 2 = loop in, 3 = loop out). The DDJ-T1 uses them for its pads and their lights. |
+| `src/visualizer/visualizerevents.h`, `src/controllers/controller.cpp`, `src/controllers/midi/midicontroller.cpp` | The events the visualizer can react to (filter or effect on, hot cue, loop, play, sync, any controller message) and the counter controllers feed. |
+| `src/effects/effectslot.*` | `load_builtin` on every effect slot: loads a built-in effect by number (1 Tremolo, 2 Echo, 3 Flanger, 4 Phaser, 5 Bitcrusher, 6 Reverb, 7 Filter, 8 White noise), so a mapping can pick an effect by name. Used for the DDJ-T1's Pad FX. |
+| `src/effects/backends/builtin/tremoloeffect.cpp` | Tremolo goes up to 16 per beat (1/16 beat), for the TRANS pad FX. |
 | `res/controllers/Pioneer-DDJ-T1-HID-Lights.hid.xml`, `Pioneer-DDJ-T1-HID-Lights.js` | Drives the DDJ-T1's lights, which only listen on its HID interface. |
 | `tools/DDJ-T1-LightTest.ps1` | Stand-alone test for the DDJ-T1 lights (no Mixxx needed). |
 
-It needs **libprojectM 4.1.8 with two small patches** (in the projectM checkout next to Mixxx,
-branch `mixxx-dualamp-patches`): rendering into a framebuffer chosen by Mixxx, and 16 fine
-frequency bands for the album art presets. It also needs GLEW.
+It needs **libprojectM 4.1.8 with small patches** (in the projectM checkout next to Mixxx,
+branch `mixxx-dualamp-patches`): rendering into a framebuffer chosen by Mixxx, 16 fine
+frequency bands for the album art presets, and four "host values" (`projectm_set_host_values`,
+the `_hv0` shader uniform) that Mixxx sets every frame for the smooth cover blend. It also needs
+GLEW.
+
+**Stems** need Mixxx 2.6 (stem decks arrived there); this build is based on Mixxx 2.5.6, so stem
+control on the board would come with a move to 2.6.
 
 ## 2. Building and running it
 
@@ -64,6 +72,15 @@ The built program is `mixxx\build\x64-portable\mixxx.exe`.
   change preset.
 - In the visualizer window: double-click or **F** = fullscreen, **Esc** = leave fullscreen,
   **N** / Right = next preset, **P** / Left = previous, **R** = random, **L** = lock.
+- **LIBRARY** (top bar, or `[Skin],show_library` on a controller) hides the library. The
+  visualizer panel (views above / below the waveforms, above the library) then moves into the
+  library's space and fills it. The big library (**BIG LIBRARY**, or the browse knob press on the
+  DDJ-T1) still opens and closes as usual.
+
+**Performance:** the visualizer draws only as often as its frame rate setting asks for, not at all
+while no view shows it, and never makes Mixxx's main thread wait for the graphics card (the views
+wait on the GPU instead). **Preferences > Visualizer > Resolution** draws it at fewer pixels
+(75 / 50 / 35 %) and scales it up: lower it, and the Detail setting, if Mixxx stutters.
 
 ## 4. Controlling it from a controller
 
@@ -84,6 +101,8 @@ mixer controls can be set to change one thing about the picture, or nothing:
 | FX1 and FX2 effect knobs 1, 2 and 3 | swirl, ripple, kaleidoscope | that effect is on and its unit is assigned to a playing deck |
 | FX1 and FX2 dry/wet | strength of that unit's knobs | its unit is assigned to a playing deck |
 | Tempo slider, left and right | nothing | the deck is playing |
+| Jog wheel spin, left and right | nothing | always: turning (or scratching) pushes it, it fades out when the wheel stops |
+| Crossfader | nothing | always (-1 left ... +1 right) |
 
 The things a control can change: zoom, rotation, swirl, ripple, kaleidoscope, colour shift,
 colour strength, brightness, reactivity, plus three "strength" settings (overall, FX1, FX2) that
@@ -94,6 +113,23 @@ up. Each picture effect also has its own strength slider, and there is a master 
 the way up, turning an EQ knob, moving a channel fader (left, right or all channels), and a change
 in how many decks are playing (each number of playing decks can even have its own preset folder).
 A minimum time between changes keeps a knob turn from flipping through many presets.
+
+**Buttons and lights** (in **Buttons and lights make the picture react**): each of these events can
+do nothing, change the preset (or album art style), or give the picture a short kick that fades out
+by itself: a flash, a zoom, a spin, a colour shift, a ripple or a kaleidoscope.
+
+| Event | Happens when... |
+|---|---|
+| Any controller button or knob | any controller sends a message: a MIDI button press or knob move, or a HID report (jog wheels included) |
+| Filter switched on | a deck's filter (quick effect) is switched on (the FILTER light comes on) |
+| Effect switched on | an effect or effect unit (1-4, Pad FX included) is switched on |
+| Hot cue pressed | a hot cue is pressed |
+| Loop switched on | a loop starts |
+| Play / pause | a deck starts or stops |
+| Sync switched on | sync is switched on |
+
+They work with any controller (and with the keyboard and mouse), because they watch Mixxx's own
+controls, the same ones that turn the lights on.
 
 ### 4b. `[Visualizer]` controls: map any button or knob
 
@@ -190,10 +226,50 @@ The deck buttons follow the DDJ-T1 manual:
 - **OUT (OUT ADJUST):** sets the loop out point and starts the loop.
 - **While a loop plays,** IN or OUT switches fine-adjusting of that point on (press again to switch it off);
   the jog wheel then moves the point in 1/64-beat steps. ACTIVE ends the loop and the adjusting.
-- **MOVE / HOT CUE selector:** switches the four pads between hot cues (SHIFT for 5-8; hold DELETE and press
-  a pad to clear one) and the **move panel**: pad 1 / 2 = SIZE smaller / bigger (the beat jump size),
-  pad 3 / 4 = BWD / FWD. On the move panel the MODE / DELETE button picks what BWD / FWD move: beat jump,
-  loop, loop in point, loop out point. The panel lights (HOT CUE / MOVE, MODE, SIZE, BWD / FWD) follow.
+- **TEMPO RANGE:** steps through the ranges ticked in the settings (default ±6, 10, 16, 100 %). By
+  default the track keeps its speed when the range changes (like rekordbox and Traktor) and the
+  TEMPO slider takes over again once you move it to that speed; untick "Keep the tempo" to have the
+  slider position set the new speed instead. SHIFT + TEMPO RANGE: quantize on / off.
+- **Browser (like the manual):** turn the knob to move through the tracks; hold **TREE** and turn to
+  move through the folders, playlists and crates, hold TREE and press the knob to open or close one.
+  A short press on TREE alone switches between the tree and the track list, so the knob alone can
+  do both (setting). Press the knob: the big library on / off. LOAD A-D load the selected track.
+
+**Pads.** MOVE / HOT CUE steps through the pad modes picked in the settings (default: hot cues, move
+panel, Pad FX, roll, beat loop, sampler); SHIFT + MOVE / HOT CUE goes back to hot cues. The HOT CUE
+light shows hot cues, MOVE the move panel, both together the other modes. Pads 1-4, and with SHIFT
+5-8:
+
+| Mode | Pads |
+|---|---|
+| Hot cues | hot cues 1-4 (SHIFT: 5-8); hold DELETE and press a pad to clear it |
+| Move panel | SIZE smaller / bigger (beat jump size), BWD / FWD; MODE (DELETE) picks what moves: beat jump, loop, loop in point, loop out point |
+| Pad FX (like the FLX4) | hold a pad for its effect: TRANS (cuts the sound in time), Echo, Flanger, Phaser, Reverb, Bitcrush, low or high cut, each with its own beat fraction. **Hold a pad and turn AUTO LOOP** to change its fraction (1/16, 1/8, 1/4, 1/2, 1, 2, 4 beats) on the board. Defaults: TRANS 1/4, TRANS 1/8, Echo 1/2, Flanger 2; SHIFT: TRANS 1/16, Echo 1, Reverb, Bitcrush. They run in effect unit 3 (setting), so show 4 effect units to see and tweak them |
+| Roll | slip roll while held: 1/16, 1/8, 1/4, 1/2 (SHIFT: 1, 2, 4, 8) beats |
+| Beat loop | 1, 2, 4, 8 beat loops (SHIFT: 1/4, 1/2, 16, 32) |
+| Sampler | play samplers 1-4 (SHIFT: 5-8); the right decks use samplers 9-16 (setting); hold DELETE and press a pad to stop one |
+
+**Spare buttons.** Ten button combinations the DDJ-T1 sends but the manual leaves free can each do
+one of: slip roll while held (at the AUTO LOOP size), reverse roll (censor), slip on / off,
+quantize, visualizer next / previous / random preset, lock, next album art style, album art style
+lock, source, on / off, next view, fullscreen, library show / hide, big library, pads back to hot
+cues, or nothing. Defaults:
+
+| Button | Default |
+|---|---|
+| FUNCTION | slip roll while held |
+| SHIFT + FUNCTION | visualizer: next preset |
+| SHIFT + IN / SHIFT + OUT | visualizer: previous / random preset |
+| SHIFT + ACTIVE | slip mode on / off |
+| SHIFT + PLAY | reverse roll (censor) while held |
+| SHIFT + KEY LOCK | visualizer: next album art style |
+| SHIFT + FILTER | visualizer: album art style lock |
+| SHIFT + AUTO LOOP press | library show / hide |
+| SHIFT + MOVE / HOT CUE | pads back to hot cues |
+
+**All of these are in Preferences > Controllers > Pioneer DDJ-T1 (MIDI) > Settings**: tempo ranges,
+TREE, the pad modes and their order, loop / roll / sampler pads, every Pad FX pad, and every spare
+button.
 
 With the default visualizer settings, the DDJ-T1 then steers it like this, with no extra mapping:
 EQ LOW / MID / HIGH = zoom / colour strength / brightness, the filter knobs = colour shift,
@@ -219,6 +295,10 @@ presets that still react to the music.
   without a cover use the presets until a cover turns up.
 - **Covers from:** the deck you hear most, a blend of every deck you can hear (by volume and
   crossfader), or always one deck. The picture follows track loads and fader moves.
+- **Smooth blend** (option, for the blend): the covers fade into each other continuously as you
+  move the channel faders and the crossfader, e.g. from decks 1 and 3 on the left to 2 and 4 on
+  the right, with no delay and no preset changes. Off, the blend changes in quarter steps (each a
+  new preset blending in), as before.
 - **Styles:** Cover, Melt, Kaleidoscope, Tunnel and Living photo (the picture itself bulges,
   ripples, sways, splits colours and glitches with the music). Preset changes step through the
   styles, unless the style is **locked** ("Lock the style", or `[Visualizer],art_style_lock` on a

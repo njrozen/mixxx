@@ -194,11 +194,15 @@ DDJT1HID.connectDeck = function(deck) {
     }
     DDJT1HID.connect("[QuickEffectRack1_" + group + "]", "enabled", setLed("filterOn"));
 
-    // Hot cue or move panel, as switched by the MIDI mapping (the deck's pad_mode control, custom build).
+    // Pad mode, as switched by the MIDI mapping (the deck's pad_mode control, custom build):
+    // HOT CUE lit for hot cues, MOVE for the move panel, both for the other modes
+    // (Pad FX, roll, beat loop, sampler).
     DDJT1HID.decks[deck].cuePanel = true;
+    DDJT1HID.decks[deck].padMode = 0;
     DDJT1HID.connect(group, "pad_mode", function(value) {
+        DDJT1HID.decks[deck].padMode = value;
         DDJT1HID.decks[deck].movePanel = value > 0;
-        DDJT1HID.decks[deck].cuePanel = !(value > 0);
+        DDJT1HID.decks[deck].cuePanel = value !== 1;
         DDJT1HID.scheduleSend();
     });
     // MODE lit while BWD / FWD move the loop (not a beat jump).
@@ -358,9 +362,9 @@ DDJT1HID.send = function() {
             // The pads show hot cues, or on the move panel which of its buttons there are.
             let on = state[name];
             if (DDJT1HID.moveLeds.indexOf(name) >= 0) {
-                on = state.movePanel && (name !== "moveMode" || state.moveMode);
+                on = state.padMode === 1 && (name !== "moveMode" || state.moveMode);
             } else if (name.indexOf("hotcue") === 0) {
-                on = on && !state.movePanel;
+                on = on && !(state.padMode > 0);
             }
             const level = name === "playStatus"
                 ? DDJT1HID.jogLevel(deck)

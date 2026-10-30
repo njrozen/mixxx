@@ -5,6 +5,7 @@
 
 #include "controllers/scripting/legacy/controllerscriptenginelegacy.h"
 #include "moc_controller.cpp"
+#include "visualizer/visualizerevents.h"
 #include "util/cmdlineargs.h"
 #include "util/screensaver.h"
 
@@ -150,6 +151,8 @@ void Controller::receive(const QByteArray& data, mixxx::Duration timestamp) {
         return;
     }
     triggerActivity();
+    // Custom build: HID input (only sent when the report changed) can make the visualizer react.
+    visualizer::noteControllerInput();
 
     int length = data.size();
     if (CmdlineArgs::Instance()

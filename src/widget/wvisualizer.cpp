@@ -30,12 +30,24 @@ WVisualizer::~WVisualizer() {
 }
 
 void WVisualizer::slotHeightChanged(int height) {
+    VisualizerManager* pManager = VisualizerManager::instance();
+    if (pManager && pManager->libraryHidden() &&
+            objectName() == QLatin1String("VisualizerAboveLibrary")) {
+        // In the library's space: at least the usual height, and all the room there is.
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        setMinimumHeight(height);
+        setMaximumHeight(QWIDGETSIZE_MAX);
+        return;
+    }
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setFixedHeight(height);
 }
 
 void WVisualizer::showEvent(QShowEvent* pEvent) {
     WGLWidget::showEvent(pEvent);
     if (VisualizerManager* pManager = VisualizerManager::instance()) {
+        // The skin sets the object name after construction; size by it now.
+        slotHeightChanged(pManager->embeddedHeight());
         pManager->registerView(this);
     }
 }

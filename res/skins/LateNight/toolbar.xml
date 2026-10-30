@@ -79,6 +79,17 @@
             <SetVariable name="ConfigKey">[Skin],show_microphones</SetVariable>
           </Template>
 
+          <!-- Library shown or hidden (hidden: more room for waveforms and visualizer;
+               the maximized library still works) -->
+          <Template src="skins:LateNight/controls/button_2state_persist.xml">
+            <SetVariable name="TooltipId">show_library</SetVariable>
+            <SetVariable name="ObjectName">GuiToggleButton</SetVariable>
+            <SetVariable name="Size">61f,20f</SetVariable>
+            <SetVariable name="state_0_text">LIBRARY</SetVariable>
+            <SetVariable name="state_1_text">LIBRARY</SetVariable>
+            <SetVariable name="ConfigKey">[Skin],show_library</SetVariable>
+          </Template>
+
           <!-- Visualizer: left-click = on/off, right-click = next view -->
           <PushButton>
             <TooltipId>visualizer_enabled</TooltipId>

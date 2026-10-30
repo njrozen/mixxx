@@ -154,6 +154,11 @@ DlgPrefVisualizer::DlgPrefVisualizer(QWidget* pParent, UserSettingsPointer pConf
     m_pArtCycleStyles->setToolTip(tr("Off: next / previous / random preset and timed changes step "
                                      "through the styles. Controllers: [Visualizer],art_style_lock."));
     pArt->addRow(QString(), m_pArtCycleStyles);
+    m_pArtSmoothBlend = new QCheckBox(
+            tr("Smooth blend: covers fade with the channel faders and crossfader as you move them"));
+    m_pArtSmoothBlend->setToolTip(tr("For \"Blend the covers\". Off: the blend changes in steps, "
+                                     "each a new preset (a short crossfade)."));
+    pArt->addRow(QString(), m_pArtSmoothBlend);
     m_pArtBands = new QComboBox();
     m_pArtBands->addItem(tr("3 bands: lows, mids and highs"));
     m_pArtBands->addItem(tr("16 bands: finer, each part follows its own frequencies"));
@@ -201,6 +206,13 @@ DlgPrefVisualizer::DlgPrefVisualizer(QWidget* pParent, UserSettingsPointer pConf
     m_pQuality = new QComboBox();
     m_pQuality->addItems({tr("Low (fastest)"), tr("Normal"), tr("High"), tr("Very high (needs a strong GPU)")});
     pLook->addRow(tr("Detail"), m_pQuality);
+    m_pRenderScale = new QComboBox();
+    for (const int percent : {100, 75, 50, 35}) {
+        m_pRenderScale->addItem(percent == 100 ? tr("Full (sharpest)") : tr("%1% (lighter on the GPU)").arg(percent), percent);
+    }
+    m_pRenderScale->setToolTip(tr("The picture is drawn at this share of the screen's pixels, then scaled up. "
+                                  "Lower it if Mixxx stutters with the visualizer on."));
+    pLook->addRow(tr("Resolution"), m_pRenderScale);
     pPage->addWidget(pLookBox);
 
     // ---- Mixer controls changing the picture ----
@@ -241,6 +253,25 @@ DlgPrefVisualizer::DlgPrefVisualizer(QWidget* pParent, UserSettingsPointer pConf
         pKnobs->addRow(visualizerAspectName(aspect), pRow);
     }
     pPage->addWidget(pKnobsBox);
+
+    // ---- Events ----
+    auto* pEventsBox = new QGroupBox(tr("Buttons and lights make the picture react"));
+    auto* pEvents = new QFormLayout(pEventsBox);
+    auto* pEventsHelp = new QLabel(
+            tr("When one of these happens (on the controller, the keyboard or with the mouse), the picture can "
+               "kick for a moment or change preset. \"Any controller button or knob\" counts every message "
+               "from a controller, jog wheels included."));
+    pEventsHelp->setWordWrap(true);
+    pEvents->addRow(pEventsHelp);
+    for (int event = 0; event < kVisualizerEventCount; ++event) {
+        auto* pCombo = new QComboBox();
+        for (int reaction = 0; reaction < kVisualizerReactionCount; ++reaction) {
+            pCombo->addItem(visualizerReactionName(reaction), reaction);
+        }
+        m_eventReactions[event] = pCombo;
+        pEvents->addRow(QCoreApplication::translate("Visualizer", visualizerEventInfo(event).label), pCombo);
+    }
+    pPage->addWidget(pEventsBox);
 
     // ---- Triggers ----
     auto* pTriggersBox = new QGroupBox(tr("Change the preset when..."));
@@ -371,6 +402,10 @@ void DlgPrefVisualizer::showSettings(const VisualizerSettings& s, double reactiv
     m_pArtDecks->setCurrentIndex(qMax(0, m_pArtDecks->findData(s.artDecks)));
     m_pArtStyle->setCurrentIndex(s.artStyle);
     m_pArtCycleStyles->setChecked(!s.artCycleStyles);
+    m_pArtSmoothBlend->setChecked(s.artSmoothBlend);
+    for (int event = 0; event < kVisualizerEventCount; ++event) {
+        m_eventReactions[event]->setCurrentIndex(qMax(0, m_eventReactions[event]->findData(s.eventReactions[event])));
+    }
     m_pArtBands->setCurrentIndex(s.artParams.fineBands ? 1 : 0);
     for (int i = 0; i < albumart::kParamCount; ++i) {
         const auto param = static_cast<albumart::Param>(i);
@@ -383,6 +418,8 @@ void DlgPrefVisualizer::showSettings(const VisualizerSettings& s, double reactiv
     const int fpsIndex = m_pFps->findData(s.fps);
     m_pFps->setCurrentIndex(fpsIndex >= 0 ? fpsIndex : 1);
     m_pQuality->setCurrentIndex(s.meshQuality);
+    const int scaleIndex = m_pRenderScale->findData(s.renderScale);
+    m_pRenderScale->setCurrentIndex(scaleIndex >= 0 ? scaleIndex : 0);
     m_pOnTrackLoad->setChecked(s.changeOnTrackLoad);
     m_pOnVolumeMax->setChecked(s.changeOnVolumeMax);
     m_pOnEqLow->setChecked(s.changeOnEqLow);
@@ -442,6 +479,10 @@ void DlgPrefVisualizer::slotApply() {
     s.artDecks = m_pArtDecks->currentData().toInt();
     s.artStyle = m_pArtStyle->currentIndex();
     s.artCycleStyles = !m_pArtCycleStyles->isChecked();
+    s.artSmoothBlend = m_pArtSmoothBlend->isChecked();
+    for (int event = 0; event < kVisualizerEventCount; ++event) {
+        s.eventReactions[event] = m_eventReactions[event]->currentData().toInt();
+    }
     s.artParams.fineBands = m_pArtBands->currentIndex() == 1;
     for (int i = 0; i < albumart::kParamCount; ++i) {
         const auto param = static_cast<albumart::Param>(i);
@@ -450,6 +491,7 @@ void DlgPrefVisualizer::slotApply() {
     }
     s.fps = m_pFps->currentData().toInt();
     s.meshQuality = m_pQuality->currentIndex();
+    s.renderScale = m_pRenderScale->currentData().toInt();
     s.changeOnTrackLoad = m_pOnTrackLoad->isChecked();
     s.changeOnVolumeMax = m_pOnVolumeMax->isChecked();
     s.changeOnEqLow = m_pOnEqLow->isChecked();

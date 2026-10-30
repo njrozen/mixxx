@@ -108,6 +108,8 @@ void onPresetSwitchFailed(const char* pFilename, const char* pMessage, void* pUs
 
 } // namespace
 
+void* VisualizerRenderer::s_pPictureFence = nullptr;
+
 VisualizerRenderer::VisualizerRenderer()
         : m_pProjectM(nullptr),
           m_reactivity(1.0),
@@ -116,13 +118,18 @@ VisualizerRenderer::VisualizerRenderer()
           m_size(1280, 720),
           m_requestedSize(1280, 720),
           m_pendingSmooth(true),
-          m_presetNameChanged(false) {
+          m_presetNameChanged(false),
+          m_useFences(false) {
     m_audio.resize(kMaxAudioSamplesPerFrame);
 }
 
 VisualizerRenderer::~VisualizerRenderer() {
     VisualizerAudioTap::setActive(false);
     if (m_pContext && m_pContext->makeCurrent(m_pSurface.get())) {
+        if (s_pPictureFence) {
+            m_pContext->extraFunctions()->glDeleteSync(static_cast<GLsync>(s_pPictureFence));
+            s_pPictureFence = nullptr;
+        }
         if (m_pProjectM) {
             projectm_destroy(m_pProjectM);
             m_pProjectM = nullptr;
@@ -173,6 +180,8 @@ bool VisualizerRenderer::start(QString* pError) {
         m_pContext->doneCurrent();
         return false;
     }
+    // Sync objects need OpenGL 3.2 (or GLES 3).
+    m_useFences = format.version() >= qMakePair(3, 2) || m_pContext->isOpenGLES();
     qInfo() << "Visualizer: projectM" << projectm_get_version_string() << "on OpenGL"
             << format.majorVersion() << "." << format.minorVersion()
             << (format.profile() == QSurfaceFormat::CoreProfile ? "core" : "compatibility");
@@ -426,15 +435,21 @@ void VisualizerRenderer::updatePresetName() {
 
 }
 
-void VisualizerRenderer::renderFrame() {
+bool VisualizerRenderer::renderFrame() {
     if (!m_pProjectM) {
-        return;
+        return false;
     }
+    // Only as often as the frame rate setting asks for (the display may tick faster).
+    if (m_frameClock.isValid() && m_settings.fps > 0 &&
+            m_frameClock.elapsed() < 1000 / m_settings.fps - 2) {
+        return false;
+    }
+    m_frameClock.start();
     // Leave whatever context Mixxx had current untouched afterwards.
     QOpenGLContext* pPreviousContext = QOpenGLContext::currentContext();
     QSurface* pPreviousSurface = pPreviousContext ? pPreviousContext->surface() : nullptr;
     if (!m_pContext->makeCurrent(m_pSurface.get())) {
-        return;
+        return false;
     }
 
     if (m_requestedSize != m_size || !m_pScene) {
@@ -463,15 +478,28 @@ void VisualizerRenderer::renderFrame() {
         qInfo() << "Visualizer: preset" << m_presetName;
     }
     feedAudio();
+    projectm_set_host_values(m_pProjectM, m_hostValues.data(), static_cast<unsigned int>(m_hostValues.size()));
     projectm_opengl_render_frame_fbo(m_pProjectM, m_pScene->handle());
     drawEffects();
     updatePresetName();
-    // The picture is read by other contexts right after this.
-    m_pContext->functions()->glFinish();
+    // The picture is read by other contexts right after this. With sync
+    // objects they wait for it on the GPU (VisualizerTextureDrawer), so the
+    // main thread does not stall until the GPU has finished.
+    if (m_useFences) {
+        QOpenGLExtraFunctions* pGl = m_pContext->extraFunctions();
+        if (s_pPictureFence) {
+            pGl->glDeleteSync(static_cast<GLsync>(s_pPictureFence));
+        }
+        s_pPictureFence = pGl->glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+        pGl->glFlush();
+    } else {
+        m_pContext->functions()->glFinish();
+    }
 
     m_pContext->doneCurrent();
     if (pPreviousContext && pPreviousSurface) {
         pPreviousContext->makeCurrent(pPreviousSurface);
     }
     emit frameRendered();
+    return true;
 }

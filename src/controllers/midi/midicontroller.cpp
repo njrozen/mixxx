@@ -16,6 +16,7 @@
 #include "moc_midicontroller.cpp"
 #include "util/make_const_iterator.h"
 #include "util/math.h"
+#include "visualizer/visualizerevents.h"
 
 const QString kMakeInputHandlerError = QStringLiteral(
         "Invalid timer callback provided to midi.makeInputHandler. "
@@ -300,6 +301,10 @@ void MidiController::receivedShortMessage(unsigned char status,
 
     MidiKey mappingKey(status, control);
     triggerActivity();
+    // Custom build: presses and knob moves can make the visualizer react.
+    if ((opCode == MidiOpCode::NoteOn && value > 0) || opCode == MidiOpCode::ControlChange) {
+        visualizer::noteControllerInput();
+    }
     if (isLearning()) {
         emit messageReceived(status, control, value);
 

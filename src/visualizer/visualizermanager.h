@@ -8,6 +8,7 @@
 #include <QRectF>
 #include <QStringList>
 #include <QVector>
+#include <array>
 #include <memory>
 
 #include "preferences/usersettings.h"
@@ -75,6 +76,8 @@ class VisualizerManager : public QObject {
     }
     /// Height of the skin's visualizer panels, following the playing decks.
     int embeddedHeight() const;
+    /// [Skin],show_library is off: the "above the library" panel fills the library's space.
+    bool libraryHidden() const;
 
     /// Skin panels showing the picture (used to size the picture).
     void registerView(QWidget* pView);
@@ -136,8 +139,15 @@ class VisualizerManager : public QObject {
     void changePreset(Step step, bool smooth = true);
     void loadPreset(const QString& path, bool smooth);
 
-    void trigger(const char* pReason);
+    void trigger(const char* pReason, Step step = Step::Next);
     void updatePlayingDecks();
+    bool anyViewVisible() const;
+
+    // Mixer / controller events and their reactions (VisualizerEvent)
+    void watchEvent(const QString& group, const QString& item, VisualizerEvent event, bool anyChange = false);
+    void fireEvent(VisualizerEvent event);
+    void updateEvents();
+    void updateArtBlend();
     double deckLoudness(int deckIndex) const;
 
     // Album art presets
@@ -176,6 +186,7 @@ class VisualizerManager : public QObject {
     std::unique_ptr<ControlObject> m_pShowAboveLibrary;
     std::unique_ptr<ControlObject> m_pShowWaveformArea;
     ControlProxy* m_pShowWaveforms;
+    ControlProxy* m_pShowLibrary;
 
     std::unique_ptr<VisualizerRenderer> m_pRenderer;
     QPointer<VisualizerWindow> m_pWindow;
@@ -198,6 +209,8 @@ class VisualizerManager : public QObject {
         std::unique_ptr<PollingControlProxy> pFilterEnabled;
         std::unique_ptr<PollingControlProxy> pRate;
         std::unique_ptr<PollingControlProxy> pOrientation;
+        std::unique_ptr<PollingControlProxy> pScratching; // scratch2_enable
+        std::unique_ptr<PollingControlProxy> pScratch;    // scratch2 (speed)
         // Album art of the loaded track
         QObject* pCoverRequester = nullptr; // tells the cover replies of the decks apart
         QString trackLocation;
@@ -225,6 +238,12 @@ class VisualizerManager : public QObject {
     int m_lastArtDeck;        // deck whose cover was shown last
     QElapsedTimer m_sinceArtChange;
     QElapsedTimer m_sinceArtCheck;
+    std::array<float, 4> m_blendWeights{}; // smooth blend: share of each deck's cover
+
+    // Event kicks (VisualizerReaction::Flash .. KaleidoscopeKick), fading out
+    std::array<float, 6> m_kicks{};
+    std::array<double, 2> m_jogSpin{}; // left / right jog wheels, -1 .. 1, fading out
+    unsigned int m_lastControllerInputs = 0;
 
     int m_playingDecks;
     QElapsedTimer m_sinceTrigger;

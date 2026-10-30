@@ -1,10 +1,464 @@
 <?xml version='1.0' encoding='utf-8'?>
-<MixxxControllerPreset schemaVersion="1" mixxxVersion="2.1+">
+<MixxxControllerPreset schemaVersion="1" mixxxVersion="2.5">
     <info>
         <name>Pioneer DDJ-T1</name>
         <author>kumy, sibelius84, Immerse4545</author>
         <description>Pioneer DDJ-T1</description>
     </info>
+    <settings>
+        <group label="Tempo">
+            <option variable="tempoRange4" type="boolean" default="false" label="TEMPO RANGE includes ±4%"/>
+            <option variable="tempoRange6" type="boolean" default="true" label="TEMPO RANGE includes ±6%"/>
+            <option variable="tempoRange8" type="boolean" default="false" label="TEMPO RANGE includes ±8%"/>
+            <option variable="tempoRange10" type="boolean" default="true" label="TEMPO RANGE includes ±10%"/>
+            <option variable="tempoRange16" type="boolean" default="true" label="TEMPO RANGE includes ±16%"/>
+            <option variable="tempoRange25" type="boolean" default="false" label="TEMPO RANGE includes ±25%"/>
+            <option variable="tempoRange50" type="boolean" default="false" label="TEMPO RANGE includes ±50%"/>
+            <option variable="tempoRange100" type="boolean" default="true" label="TEMPO RANGE includes ±100% (wide)"/>
+            <option variable="tempoRangeKeepsTempo" type="boolean" default="true" label="Keep the tempo when the range changes">
+                <description>
+                    On (like rekordbox and Traktor): the track keeps playing at the same speed, and the TEMPO slider
+                    takes over again once you move it to that speed. Off: the slider's position sets the new speed
+                    straight away.
+                </description>
+            </option>
+        </group>
+        <group label="Browser">
+            <option variable="treeTapSwitches" type="boolean" default="true" label="A short press on TREE switches between folders and tracks">
+                <description>
+                    Hold TREE and turn the knob to move through folders and playlists, hold TREE and press the knob to
+                    open or close one (as in the manual). With this on, a short press on TREE also switches between
+                    the folder tree and the track list, so the knob alone can browse both.
+                </description>
+            </option>
+        </group>
+        <group label="Pads">
+            <option variable="padMode1" type="enum" label="MOVE/HOT CUE: first pad mode">
+                <value label="Hot cues" default="true">hotcue</value>
+                <value label="Move panel (beat jump, loop move)">move</value>
+                <value label="Pad FX">padfx</value>
+                <value label="Roll (slip)">roll</value>
+                <value label="Beat loop">beatloop</value>
+                <value label="Sampler">sampler</value>
+                <value label="(none)">none</value>
+                <description>Each press on MOVE/HOT CUE goes to the next of these modes. SHIFT + MOVE/HOT CUE goes back to hot cues.</description>
+            </option>
+            <option variable="padMode2" type="enum" label="Second pad mode">
+                <value label="Hot cues">hotcue</value>
+                <value label="Move panel (beat jump, loop move)" default="true">move</value>
+                <value label="Pad FX">padfx</value>
+                <value label="Roll (slip)">roll</value>
+                <value label="Beat loop">beatloop</value>
+                <value label="Sampler">sampler</value>
+                <value label="(none)">none</value>
+            </option>
+            <option variable="padMode3" type="enum" label="Third pad mode">
+                <value label="Hot cues">hotcue</value>
+                <value label="Move panel (beat jump, loop move)">move</value>
+                <value label="Pad FX" default="true">padfx</value>
+                <value label="Roll (slip)">roll</value>
+                <value label="Beat loop">beatloop</value>
+                <value label="Sampler">sampler</value>
+                <value label="(none)">none</value>
+            </option>
+            <option variable="padMode4" type="enum" label="Fourth pad mode">
+                <value label="Hot cues">hotcue</value>
+                <value label="Move panel (beat jump, loop move)">move</value>
+                <value label="Pad FX">padfx</value>
+                <value label="Roll (slip)" default="true">roll</value>
+                <value label="Beat loop">beatloop</value>
+                <value label="Sampler">sampler</value>
+                <value label="(none)">none</value>
+            </option>
+            <option variable="padMode5" type="enum" label="Fifth pad mode">
+                <value label="Hot cues">hotcue</value>
+                <value label="Move panel (beat jump, loop move)">move</value>
+                <value label="Pad FX">padfx</value>
+                <value label="Roll (slip)">roll</value>
+                <value label="Beat loop" default="true">beatloop</value>
+                <value label="Sampler">sampler</value>
+                <value label="(none)">none</value>
+            </option>
+            <option variable="padMode6" type="enum" label="Sixth pad mode">
+                <value label="Hot cues">hotcue</value>
+                <value label="Move panel (beat jump, loop move)">move</value>
+                <value label="Pad FX">padfx</value>
+                <value label="Roll (slip)">roll</value>
+                <value label="Beat loop">beatloop</value>
+                <value label="Sampler" default="true">sampler</value>
+                <value label="(none)">none</value>
+            </option>
+            <option variable="loopSizes" type="enum" label="Beat loop pads">
+                <value label="1, 2, 4, 8 beats (SHIFT: 1/4, 1/2, 16, 32)" default="true">normal</value>
+                <value label="1/4, 1/2, 1, 2 beats (SHIFT: 4, 8, 16, 32)">short</value>
+            </option>
+            <option variable="rollSizes" type="enum" label="Roll pads">
+                <value label="1/16, 1/8, 1/4, 1/2 beat (SHIFT: 1, 2, 4, 8)" default="true">short</value>
+                <value label="1/8, 1/4, 1/2, 1 beat (SHIFT: 2, 4, 8, 16)">long</value>
+            </option>
+            <option variable="samplerBank" type="enum" label="Sampler pads">
+                <value label="Left decks: samplers 1-8, right decks: 9-16" default="true">side</value>
+                <value label="Every deck: samplers 1-8">all</value>
+            </option>
+        </group>
+        <group label="Pad FX (hold a pad; turn AUTO LOOP while holding it to change its beat fraction)">
+            <option variable="padFxUnit" type="integer" min="3" max="4" default="3" label="Effect unit used for Pad FX"/>
+            <option variable="padFx1" type="enum" label="Pad 1 effect">
+                <value label="TRANS (cuts the sound in time)" default="true">trans</value>
+                <value label="Echo">echo</value>
+                <value label="Flanger">flanger</value>
+                <value label="Phaser">phaser</value>
+                <value label="Reverb">reverb</value>
+                <value label="Bitcrush">bitcrush</value>
+                <value label="Low cut">lowcut</value>
+                <value label="High cut">highcut</value>
+            </option>
+            <option variable="padFxBeats1" type="enum" label="Pad 1 beats">
+                <value label="1/16">0.0625</value>
+                <value label="1/8">0.125</value>
+                <value label="1/4" default="true">0.25</value>
+                <value label="1/2">0.5</value>
+                <value label="1">1</value>
+                <value label="2">2</value>
+                <value label="4">4</value>
+            </option>
+            <option variable="padFx2" type="enum" label="Pad 2 effect">
+                <value label="TRANS (cuts the sound in time)" default="true">trans</value>
+                <value label="Echo">echo</value>
+                <value label="Flanger">flanger</value>
+                <value label="Phaser">phaser</value>
+                <value label="Reverb">reverb</value>
+                <value label="Bitcrush">bitcrush</value>
+                <value label="Low cut">lowcut</value>
+                <value label="High cut">highcut</value>
+            </option>
+            <option variable="padFxBeats2" type="enum" label="Pad 2 beats">
+                <value label="1/16">0.0625</value>
+                <value label="1/8" default="true">0.125</value>
+                <value label="1/4">0.25</value>
+                <value label="1/2">0.5</value>
+                <value label="1">1</value>
+                <value label="2">2</value>
+                <value label="4">4</value>
+            </option>
+            <option variable="padFx3" type="enum" label="Pad 3 effect">
+                <value label="TRANS (cuts the sound in time)">trans</value>
+                <value label="Echo" default="true">echo</value>
+                <value label="Flanger">flanger</value>
+                <value label="Phaser">phaser</value>
+                <value label="Reverb">reverb</value>
+                <value label="Bitcrush">bitcrush</value>
+                <value label="Low cut">lowcut</value>
+                <value label="High cut">highcut</value>
+            </option>
+            <option variable="padFxBeats3" type="enum" label="Pad 3 beats">
+                <value label="1/16">0.0625</value>
+                <value label="1/8">0.125</value>
+                <value label="1/4">0.25</value>
+                <value label="1/2" default="true">0.5</value>
+                <value label="1">1</value>
+                <value label="2">2</value>
+                <value label="4">4</value>
+            </option>
+            <option variable="padFx4" type="enum" label="Pad 4 effect">
+                <value label="TRANS (cuts the sound in time)">trans</value>
+                <value label="Echo">echo</value>
+                <value label="Flanger" default="true">flanger</value>
+                <value label="Phaser">phaser</value>
+                <value label="Reverb">reverb</value>
+                <value label="Bitcrush">bitcrush</value>
+                <value label="Low cut">lowcut</value>
+                <value label="High cut">highcut</value>
+            </option>
+            <option variable="padFxBeats4" type="enum" label="Pad 4 beats">
+                <value label="1/16">0.0625</value>
+                <value label="1/8">0.125</value>
+                <value label="1/4">0.25</value>
+                <value label="1/2">0.5</value>
+                <value label="1">1</value>
+                <value label="2" default="true">2</value>
+                <value label="4">4</value>
+            </option>
+            <option variable="padFx5" type="enum" label="SHIFT + pad 1 (pad 5) effect">
+                <value label="TRANS (cuts the sound in time)" default="true">trans</value>
+                <value label="Echo">echo</value>
+                <value label="Flanger">flanger</value>
+                <value label="Phaser">phaser</value>
+                <value label="Reverb">reverb</value>
+                <value label="Bitcrush">bitcrush</value>
+                <value label="Low cut">lowcut</value>
+                <value label="High cut">highcut</value>
+            </option>
+            <option variable="padFxBeats5" type="enum" label="SHIFT + pad 1 (pad 5) beats">
+                <value label="1/16" default="true">0.0625</value>
+                <value label="1/8">0.125</value>
+                <value label="1/4">0.25</value>
+                <value label="1/2">0.5</value>
+                <value label="1">1</value>
+                <value label="2">2</value>
+                <value label="4">4</value>
+            </option>
+            <option variable="padFx6" type="enum" label="SHIFT + pad 2 (pad 6) effect">
+                <value label="TRANS (cuts the sound in time)">trans</value>
+                <value label="Echo" default="true">echo</value>
+                <value label="Flanger">flanger</value>
+                <value label="Phaser">phaser</value>
+                <value label="Reverb">reverb</value>
+                <value label="Bitcrush">bitcrush</value>
+                <value label="Low cut">lowcut</value>
+                <value label="High cut">highcut</value>
+            </option>
+            <option variable="padFxBeats6" type="enum" label="SHIFT + pad 2 (pad 6) beats">
+                <value label="1/16">0.0625</value>
+                <value label="1/8">0.125</value>
+                <value label="1/4">0.25</value>
+                <value label="1/2">0.5</value>
+                <value label="1" default="true">1</value>
+                <value label="2">2</value>
+                <value label="4">4</value>
+            </option>
+            <option variable="padFx7" type="enum" label="SHIFT + pad 3 (pad 7) effect">
+                <value label="TRANS (cuts the sound in time)">trans</value>
+                <value label="Echo">echo</value>
+                <value label="Flanger">flanger</value>
+                <value label="Phaser">phaser</value>
+                <value label="Reverb" default="true">reverb</value>
+                <value label="Bitcrush">bitcrush</value>
+                <value label="Low cut">lowcut</value>
+                <value label="High cut">highcut</value>
+            </option>
+            <option variable="padFxBeats7" type="enum" label="SHIFT + pad 3 (pad 7) beats">
+                <value label="1/16">0.0625</value>
+                <value label="1/8">0.125</value>
+                <value label="1/4">0.25</value>
+                <value label="1/2">0.5</value>
+                <value label="1" default="true">1</value>
+                <value label="2">2</value>
+                <value label="4">4</value>
+            </option>
+            <option variable="padFx8" type="enum" label="SHIFT + pad 4 (pad 8) effect">
+                <value label="TRANS (cuts the sound in time)">trans</value>
+                <value label="Echo">echo</value>
+                <value label="Flanger">flanger</value>
+                <value label="Phaser">phaser</value>
+                <value label="Reverb">reverb</value>
+                <value label="Bitcrush" default="true">bitcrush</value>
+                <value label="Low cut">lowcut</value>
+                <value label="High cut">highcut</value>
+            </option>
+            <option variable="padFxBeats8" type="enum" label="SHIFT + pad 4 (pad 8) beats">
+                <value label="1/16">0.0625</value>
+                <value label="1/8">0.125</value>
+                <value label="1/4">0.25</value>
+                <value label="1/2">0.5</value>
+                <value label="1" default="true">1</value>
+                <value label="2">2</value>
+                <value label="4">4</value>
+            </option>
+        </group>
+        <group label="Spare buttons">
+            <option variable="functionButtonAction" type="enum" label="FUNCTION">
+                <value label="Nothing">none</value>
+                <value label="Slip roll while held (AUTO LOOP size)" default="true">rollHold</value>
+                <value label="Reverse roll while held (censor)">censor</value>
+                <value label="Slip mode on / off">slip</value>
+                <value label="Quantize on / off">quantize</value>
+                <value label="Visualizer: next preset / style">vizNext</value>
+                <value label="Visualizer: previous preset / style">vizPrev</value>
+                <value label="Visualizer: random preset / style">vizRandom</value>
+                <value label="Visualizer: lock on / off">vizLock</value>
+                <value label="Visualizer: next album art style">vizStyleNext</value>
+                <value label="Visualizer: album art style lock on / off">vizStyleLock</value>
+                <value label="Visualizer: presets / album art / both">vizSource</value>
+                <value label="Visualizer on / off">vizOnOff</value>
+                <value label="Visualizer: next view">vizView</value>
+                <value label="Visualizer: fullscreen on / off">vizFullscreen</value>
+                <value label="Library show / hide">library</value>
+                <value label="Library maximize / restore">libraryMax</value>
+                <value label="Pads back to hot cues">padHome</value>
+            </option>
+            <option variable="shiftFunctionAction" type="enum" label="SHIFT + FUNCTION">
+                <value label="Nothing">none</value>
+                <value label="Slip roll while held (AUTO LOOP size)">rollHold</value>
+                <value label="Reverse roll while held (censor)">censor</value>
+                <value label="Slip mode on / off">slip</value>
+                <value label="Quantize on / off">quantize</value>
+                <value label="Visualizer: next preset / style" default="true">vizNext</value>
+                <value label="Visualizer: previous preset / style">vizPrev</value>
+                <value label="Visualizer: random preset / style">vizRandom</value>
+                <value label="Visualizer: lock on / off">vizLock</value>
+                <value label="Visualizer: next album art style">vizStyleNext</value>
+                <value label="Visualizer: album art style lock on / off">vizStyleLock</value>
+                <value label="Visualizer: presets / album art / both">vizSource</value>
+                <value label="Visualizer on / off">vizOnOff</value>
+                <value label="Visualizer: next view">vizView</value>
+                <value label="Visualizer: fullscreen on / off">vizFullscreen</value>
+                <value label="Library show / hide">library</value>
+                <value label="Library maximize / restore">libraryMax</value>
+                <value label="Pads back to hot cues">padHome</value>
+            </option>
+            <option variable="shiftInAction" type="enum" label="SHIFT + IN">
+                <value label="Nothing">none</value>
+                <value label="Slip roll while held (AUTO LOOP size)">rollHold</value>
+                <value label="Reverse roll while held (censor)">censor</value>
+                <value label="Slip mode on / off">slip</value>
+                <value label="Quantize on / off">quantize</value>
+                <value label="Visualizer: next preset / style">vizNext</value>
+                <value label="Visualizer: previous preset / style" default="true">vizPrev</value>
+                <value label="Visualizer: random preset / style">vizRandom</value>
+                <value label="Visualizer: lock on / off">vizLock</value>
+                <value label="Visualizer: next album art style">vizStyleNext</value>
+                <value label="Visualizer: album art style lock on / off">vizStyleLock</value>
+                <value label="Visualizer: presets / album art / both">vizSource</value>
+                <value label="Visualizer on / off">vizOnOff</value>
+                <value label="Visualizer: next view">vizView</value>
+                <value label="Visualizer: fullscreen on / off">vizFullscreen</value>
+                <value label="Library show / hide">library</value>
+                <value label="Library maximize / restore">libraryMax</value>
+                <value label="Pads back to hot cues">padHome</value>
+            </option>
+            <option variable="shiftOutAction" type="enum" label="SHIFT + OUT">
+                <value label="Nothing">none</value>
+                <value label="Slip roll while held (AUTO LOOP size)">rollHold</value>
+                <value label="Reverse roll while held (censor)">censor</value>
+                <value label="Slip mode on / off">slip</value>
+                <value label="Quantize on / off">quantize</value>
+                <value label="Visualizer: next preset / style">vizNext</value>
+                <value label="Visualizer: previous preset / style">vizPrev</value>
+                <value label="Visualizer: random preset / style" default="true">vizRandom</value>
+                <value label="Visualizer: lock on / off">vizLock</value>
+                <value label="Visualizer: next album art style">vizStyleNext</value>
+                <value label="Visualizer: album art style lock on / off">vizStyleLock</value>
+                <value label="Visualizer: presets / album art / both">vizSource</value>
+                <value label="Visualizer on / off">vizOnOff</value>
+                <value label="Visualizer: next view">vizView</value>
+                <value label="Visualizer: fullscreen on / off">vizFullscreen</value>
+                <value label="Library show / hide">library</value>
+                <value label="Library maximize / restore">libraryMax</value>
+                <value label="Pads back to hot cues">padHome</value>
+            </option>
+            <option variable="shiftActiveAction" type="enum" label="SHIFT + ACTIVE">
+                <value label="Nothing">none</value>
+                <value label="Slip roll while held (AUTO LOOP size)">rollHold</value>
+                <value label="Reverse roll while held (censor)">censor</value>
+                <value label="Slip mode on / off" default="true">slip</value>
+                <value label="Quantize on / off">quantize</value>
+                <value label="Visualizer: next preset / style">vizNext</value>
+                <value label="Visualizer: previous preset / style">vizPrev</value>
+                <value label="Visualizer: random preset / style">vizRandom</value>
+                <value label="Visualizer: lock on / off">vizLock</value>
+                <value label="Visualizer: next album art style">vizStyleNext</value>
+                <value label="Visualizer: album art style lock on / off">vizStyleLock</value>
+                <value label="Visualizer: presets / album art / both">vizSource</value>
+                <value label="Visualizer on / off">vizOnOff</value>
+                <value label="Visualizer: next view">vizView</value>
+                <value label="Visualizer: fullscreen on / off">vizFullscreen</value>
+                <value label="Library show / hide">library</value>
+                <value label="Library maximize / restore">libraryMax</value>
+                <value label="Pads back to hot cues">padHome</value>
+            </option>
+            <option variable="shiftPlayAction" type="enum" label="SHIFT + PLAY">
+                <value label="Nothing">none</value>
+                <value label="Slip roll while held (AUTO LOOP size)">rollHold</value>
+                <value label="Reverse roll while held (censor)" default="true">censor</value>
+                <value label="Slip mode on / off">slip</value>
+                <value label="Quantize on / off">quantize</value>
+                <value label="Visualizer: next preset / style">vizNext</value>
+                <value label="Visualizer: previous preset / style">vizPrev</value>
+                <value label="Visualizer: random preset / style">vizRandom</value>
+                <value label="Visualizer: lock on / off">vizLock</value>
+                <value label="Visualizer: next album art style">vizStyleNext</value>
+                <value label="Visualizer: album art style lock on / off">vizStyleLock</value>
+                <value label="Visualizer: presets / album art / both">vizSource</value>
+                <value label="Visualizer on / off">vizOnOff</value>
+                <value label="Visualizer: next view">vizView</value>
+                <value label="Visualizer: fullscreen on / off">vizFullscreen</value>
+                <value label="Library show / hide">library</value>
+                <value label="Library maximize / restore">libraryMax</value>
+                <value label="Pads back to hot cues">padHome</value>
+            </option>
+            <option variable="shiftKeylockAction" type="enum" label="SHIFT + KEY LOCK">
+                <value label="Nothing">none</value>
+                <value label="Slip roll while held (AUTO LOOP size)">rollHold</value>
+                <value label="Reverse roll while held (censor)">censor</value>
+                <value label="Slip mode on / off">slip</value>
+                <value label="Quantize on / off">quantize</value>
+                <value label="Visualizer: next preset / style">vizNext</value>
+                <value label="Visualizer: previous preset / style">vizPrev</value>
+                <value label="Visualizer: random preset / style">vizRandom</value>
+                <value label="Visualizer: lock on / off">vizLock</value>
+                <value label="Visualizer: next album art style" default="true">vizStyleNext</value>
+                <value label="Visualizer: album art style lock on / off">vizStyleLock</value>
+                <value label="Visualizer: presets / album art / both">vizSource</value>
+                <value label="Visualizer on / off">vizOnOff</value>
+                <value label="Visualizer: next view">vizView</value>
+                <value label="Visualizer: fullscreen on / off">vizFullscreen</value>
+                <value label="Library show / hide">library</value>
+                <value label="Library maximize / restore">libraryMax</value>
+                <value label="Pads back to hot cues">padHome</value>
+            </option>
+            <option variable="shiftFilterAction" type="enum" label="SHIFT + FILTER">
+                <value label="Nothing">none</value>
+                <value label="Slip roll while held (AUTO LOOP size)">rollHold</value>
+                <value label="Reverse roll while held (censor)">censor</value>
+                <value label="Slip mode on / off">slip</value>
+                <value label="Quantize on / off">quantize</value>
+                <value label="Visualizer: next preset / style">vizNext</value>
+                <value label="Visualizer: previous preset / style">vizPrev</value>
+                <value label="Visualizer: random preset / style">vizRandom</value>
+                <value label="Visualizer: lock on / off">vizLock</value>
+                <value label="Visualizer: next album art style">vizStyleNext</value>
+                <value label="Visualizer: album art style lock on / off" default="true">vizStyleLock</value>
+                <value label="Visualizer: presets / album art / both">vizSource</value>
+                <value label="Visualizer on / off">vizOnOff</value>
+                <value label="Visualizer: next view">vizView</value>
+                <value label="Visualizer: fullscreen on / off">vizFullscreen</value>
+                <value label="Library show / hide">library</value>
+                <value label="Library maximize / restore">libraryMax</value>
+                <value label="Pads back to hot cues">padHome</value>
+            </option>
+            <option variable="shiftLoopPressAction" type="enum" label="SHIFT + AUTO LOOP press">
+                <value label="Nothing">none</value>
+                <value label="Slip roll while held (AUTO LOOP size)">rollHold</value>
+                <value label="Reverse roll while held (censor)">censor</value>
+                <value label="Slip mode on / off">slip</value>
+                <value label="Quantize on / off">quantize</value>
+                <value label="Visualizer: next preset / style">vizNext</value>
+                <value label="Visualizer: previous preset / style">vizPrev</value>
+                <value label="Visualizer: random preset / style">vizRandom</value>
+                <value label="Visualizer: lock on / off">vizLock</value>
+                <value label="Visualizer: next album art style">vizStyleNext</value>
+                <value label="Visualizer: album art style lock on / off">vizStyleLock</value>
+                <value label="Visualizer: presets / album art / both">vizSource</value>
+                <value label="Visualizer on / off">vizOnOff</value>
+                <value label="Visualizer: next view">vizView</value>
+                <value label="Visualizer: fullscreen on / off">vizFullscreen</value>
+                <value label="Library show / hide" default="true">library</value>
+                <value label="Library maximize / restore">libraryMax</value>
+                <value label="Pads back to hot cues">padHome</value>
+            </option>
+            <option variable="shiftPanelAction" type="enum" label="SHIFT + MOVE/HOT CUE">
+                <value label="Nothing">none</value>
+                <value label="Slip roll while held (AUTO LOOP size)">rollHold</value>
+                <value label="Reverse roll while held (censor)">censor</value>
+                <value label="Slip mode on / off">slip</value>
+                <value label="Quantize on / off">quantize</value>
+                <value label="Visualizer: next preset / style">vizNext</value>
+                <value label="Visualizer: previous preset / style">vizPrev</value>
+                <value label="Visualizer: random preset / style">vizRandom</value>
+                <value label="Visualizer: lock on / off">vizLock</value>
+                <value label="Visualizer: next album art style">vizStyleNext</value>
+                <value label="Visualizer: album art style lock on / off">vizStyleLock</value>
+                <value label="Visualizer: presets / album art / both">vizSource</value>
+                <value label="Visualizer on / off">vizOnOff</value>
+                <value label="Visualizer: next view">vizView</value>
+                <value label="Visualizer: fullscreen on / off">vizFullscreen</value>
+                <value label="Library show / hide">library</value>
+                <value label="Library maximize / restore">libraryMax</value>
+                <value label="Pads back to hot cues" default="true">padHome</value>
+            </option>
+        </group>
+    </settings>
     <controller id="pioneer-ddj-t1">
         <scriptfiles>
             <file filename="lodash.mixxx.js" functionprefix=""/>
@@ -1274,32 +1728,32 @@
             </control>
             <control>
                 <group>[Library]</group>
-                <key>MoveVertical</key>
-                <description>Browse Dial (Scan Tracks)</description>
+                <key>DDJ.browser.turn</key>
+                <description>Browse knob: move in the track list (or the tree)</description>
                 <status>0xB6</status>
                 <midino>0x40</midino>
                 <options>
-                    <selectknob/>
-                </options>
-            </control>
-            <control>
-                <group>[Master]</group>
-                <key>maximize_library</key>
-                <description>View Button (Push Browse Dial)</description>
-                <status>0x96</status>
-                <midino>0x41</midino>
-                <options>
-                    <selectknob/>
+                    <script-binding/>
                 </options>
             </control>
             <control>
                 <group>[Library]</group>
-                <key>MoveFocus</key>
-                <description>Tree Button</description>
+                <key>DDJ.browser.press</key>
+                <description>Browse knob press: big library on / off (hold TREE: open / close folder)</description>
+                <status>0x96</status>
+                <midino>0x41</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Library]</group>
+                <key>DDJ.browser.tree</key>
+                <description>TREE: hold + turn = folders and playlists, hold + press = open / close, tap = switch tree / tracks</description>
                 <status>0x96</status>
                 <midino>0x42</midino>
                 <options>
-                    <normal/>
+                    <script-binding/>
                 </options>
             </control>
             <control>
@@ -2512,6 +2966,407 @@
                     <script-binding/>
                 </options>
             </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>DDJ.deckA.buttons.functionButton</key>
+                <description>FUNCTION (setting "FUNCTION")</description>
+                <status>0x90</status>
+                <midino>0x3A</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>DDJ.deckB.buttons.functionButton</key>
+                <description>FUNCTION (setting "FUNCTION")</description>
+                <status>0x91</status>
+                <midino>0x3A</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel3]</group>
+                <key>DDJ.deckC.buttons.functionButton</key>
+                <description>FUNCTION (setting "FUNCTION")</description>
+                <status>0x92</status>
+                <midino>0x3A</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel4]</group>
+                <key>DDJ.deckD.buttons.functionButton</key>
+                <description>FUNCTION (setting "FUNCTION")</description>
+                <status>0x93</status>
+                <midino>0x3A</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>DDJ.deckA.buttons.shiftFunction</key>
+                <description>SHIFT + FUNCTION (setting "SHIFT + FUNCTION")</description>
+                <status>0x90</status>
+                <midino>0x6B</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>DDJ.deckB.buttons.shiftFunction</key>
+                <description>SHIFT + FUNCTION (setting "SHIFT + FUNCTION")</description>
+                <status>0x91</status>
+                <midino>0x6B</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel3]</group>
+                <key>DDJ.deckC.buttons.shiftFunction</key>
+                <description>SHIFT + FUNCTION (setting "SHIFT + FUNCTION")</description>
+                <status>0x92</status>
+                <midino>0x6B</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel4]</group>
+                <key>DDJ.deckD.buttons.shiftFunction</key>
+                <description>SHIFT + FUNCTION (setting "SHIFT + FUNCTION")</description>
+                <status>0x93</status>
+                <midino>0x6B</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>DDJ.deckA.buttons.shiftIn</key>
+                <description>SHIFT + IN (setting "SHIFT + IN")</description>
+                <status>0x90</status>
+                <midino>0x4C</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>DDJ.deckB.buttons.shiftIn</key>
+                <description>SHIFT + IN (setting "SHIFT + IN")</description>
+                <status>0x91</status>
+                <midino>0x4C</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel3]</group>
+                <key>DDJ.deckC.buttons.shiftIn</key>
+                <description>SHIFT + IN (setting "SHIFT + IN")</description>
+                <status>0x92</status>
+                <midino>0x4C</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel4]</group>
+                <key>DDJ.deckD.buttons.shiftIn</key>
+                <description>SHIFT + IN (setting "SHIFT + IN")</description>
+                <status>0x93</status>
+                <midino>0x4C</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>DDJ.deckA.buttons.shiftOut</key>
+                <description>SHIFT + OUT (setting "SHIFT + OUT")</description>
+                <status>0x90</status>
+                <midino>0x4D</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>DDJ.deckB.buttons.shiftOut</key>
+                <description>SHIFT + OUT (setting "SHIFT + OUT")</description>
+                <status>0x91</status>
+                <midino>0x4D</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel3]</group>
+                <key>DDJ.deckC.buttons.shiftOut</key>
+                <description>SHIFT + OUT (setting "SHIFT + OUT")</description>
+                <status>0x92</status>
+                <midino>0x4D</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel4]</group>
+                <key>DDJ.deckD.buttons.shiftOut</key>
+                <description>SHIFT + OUT (setting "SHIFT + OUT")</description>
+                <status>0x93</status>
+                <midino>0x4D</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>DDJ.deckA.buttons.shiftActive</key>
+                <description>SHIFT + ACTIVE (setting "SHIFT + ACTIVE")</description>
+                <status>0x90</status>
+                <midino>0x4E</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>DDJ.deckB.buttons.shiftActive</key>
+                <description>SHIFT + ACTIVE (setting "SHIFT + ACTIVE")</description>
+                <status>0x91</status>
+                <midino>0x4E</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel3]</group>
+                <key>DDJ.deckC.buttons.shiftActive</key>
+                <description>SHIFT + ACTIVE (setting "SHIFT + ACTIVE")</description>
+                <status>0x92</status>
+                <midino>0x4E</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel4]</group>
+                <key>DDJ.deckD.buttons.shiftActive</key>
+                <description>SHIFT + ACTIVE (setting "SHIFT + ACTIVE")</description>
+                <status>0x93</status>
+                <midino>0x4E</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>DDJ.deckA.buttons.shiftPlay</key>
+                <description>SHIFT + PLAY (setting "SHIFT + PLAY")</description>
+                <status>0x90</status>
+                <midino>0x47</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>DDJ.deckB.buttons.shiftPlay</key>
+                <description>SHIFT + PLAY (setting "SHIFT + PLAY")</description>
+                <status>0x91</status>
+                <midino>0x47</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel3]</group>
+                <key>DDJ.deckC.buttons.shiftPlay</key>
+                <description>SHIFT + PLAY (setting "SHIFT + PLAY")</description>
+                <status>0x92</status>
+                <midino>0x47</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel4]</group>
+                <key>DDJ.deckD.buttons.shiftPlay</key>
+                <description>SHIFT + PLAY (setting "SHIFT + PLAY")</description>
+                <status>0x93</status>
+                <midino>0x47</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>DDJ.deckA.buttons.shiftKeylock</key>
+                <description>SHIFT + KEY LOCK (setting "SHIFT + KEY LOCK")</description>
+                <status>0x90</status>
+                <midino>0x56</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>DDJ.deckB.buttons.shiftKeylock</key>
+                <description>SHIFT + KEY LOCK (setting "SHIFT + KEY LOCK")</description>
+                <status>0x91</status>
+                <midino>0x56</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel3]</group>
+                <key>DDJ.deckC.buttons.shiftKeylock</key>
+                <description>SHIFT + KEY LOCK (setting "SHIFT + KEY LOCK")</description>
+                <status>0x92</status>
+                <midino>0x56</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel4]</group>
+                <key>DDJ.deckD.buttons.shiftKeylock</key>
+                <description>SHIFT + KEY LOCK (setting "SHIFT + KEY LOCK")</description>
+                <status>0x93</status>
+                <midino>0x56</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>DDJ.deckA.buttons.shiftFilter</key>
+                <description>SHIFT + FILTER (setting "SHIFT + FILTER")</description>
+                <status>0x90</status>
+                <midino>0x74</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>DDJ.deckB.buttons.shiftFilter</key>
+                <description>SHIFT + FILTER (setting "SHIFT + FILTER")</description>
+                <status>0x91</status>
+                <midino>0x74</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel3]</group>
+                <key>DDJ.deckC.buttons.shiftFilter</key>
+                <description>SHIFT + FILTER (setting "SHIFT + FILTER")</description>
+                <status>0x92</status>
+                <midino>0x74</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel4]</group>
+                <key>DDJ.deckD.buttons.shiftFilter</key>
+                <description>SHIFT + FILTER (setting "SHIFT + FILTER")</description>
+                <status>0x93</status>
+                <midino>0x74</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>DDJ.deckA.buttons.shiftLoopPress</key>
+                <description>SHIFT + AUTO LOOP press (setting "SHIFT + AUTO LOOP press")</description>
+                <status>0x90</status>
+                <midino>0x50</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>DDJ.deckB.buttons.shiftLoopPress</key>
+                <description>SHIFT + AUTO LOOP press (setting "SHIFT + AUTO LOOP press")</description>
+                <status>0x91</status>
+                <midino>0x50</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel3]</group>
+                <key>DDJ.deckC.buttons.shiftLoopPress</key>
+                <description>SHIFT + AUTO LOOP press (setting "SHIFT + AUTO LOOP press")</description>
+                <status>0x92</status>
+                <midino>0x50</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel4]</group>
+                <key>DDJ.deckD.buttons.shiftLoopPress</key>
+                <description>SHIFT + AUTO LOOP press (setting "SHIFT + AUTO LOOP press")</description>
+                <status>0x93</status>
+                <midino>0x50</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel1]</group>
+                <key>DDJ.deckA.buttons.shiftPanel</key>
+                <description>SHIFT + MOVE/HOT CUE (setting "SHIFT + MOVE/HOT CUE")</description>
+                <status>0x90</status>
+                <midino>0x5B</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel2]</group>
+                <key>DDJ.deckB.buttons.shiftPanel</key>
+                <description>SHIFT + MOVE/HOT CUE (setting "SHIFT + MOVE/HOT CUE")</description>
+                <status>0x91</status>
+                <midino>0x5B</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel3]</group>
+                <key>DDJ.deckC.buttons.shiftPanel</key>
+                <description>SHIFT + MOVE/HOT CUE (setting "SHIFT + MOVE/HOT CUE")</description>
+                <status>0x92</status>
+                <midino>0x5B</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+            <control>
+                <group>[Channel4]</group>
+                <key>DDJ.deckD.buttons.shiftPanel</key>
+                <description>SHIFT + MOVE/HOT CUE (setting "SHIFT + MOVE/HOT CUE")</description>
+                <status>0x93</status>
+                <midino>0x5B</midino>
+                <options>
+                    <script-binding/>
+                </options>
+            </control>
+
 
         </controls>
         <outputs/>

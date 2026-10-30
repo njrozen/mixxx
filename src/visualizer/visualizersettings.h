@@ -5,6 +5,7 @@
 
 #include "preferences/usersettings.h"
 #include "visualizer/albumartpreset.h"
+#include "visualizer/visualizerevents.h"
 #include "visualizer/visualizerknobs.h"
 
 /// Which channel faders can trigger a preset change.
@@ -57,6 +58,9 @@ struct VisualizerSettings {
     int artDecks = static_cast<int>(VisualizerArtDecks::Loudest);
     int artStyle = static_cast<int>(albumart::Style::Cover); // style shown first
     bool artCycleStyles = true; // preset changes step through the styles
+    // Blend: weights follow the faders and crossfader every frame (smooth)
+    // instead of in quarter steps with a new preset each time.
+    bool artSmoothBlend = false;
     albumart::Params artParams;
 
     // Where it shows up (see VisualizerPlacement) and how
@@ -70,10 +74,13 @@ struct VisualizerSettings {
     std::array<int, kVisualizerKnobCount> knobAspects = defaultKnobAspects();
     double lookStrength = 1.0; // master strength for all controls
     std::array<double, kVisualizerPictureAspectCount> aspectStrength = defaultAspectStrengths();
+    // Mixer and controller events: VisualizerReaction per VisualizerEvent
+    std::array<int, kVisualizerEventCount> eventReactions = defaultEventReactions();
 
     // Rendering
     int fps = 60;
     int meshQuality = 1; // index into kMeshSizes
+    int renderScale = 100; // % of the view's pixels the picture is rendered at
 
     // Switching triggers
     bool changeOnTrackLoad = true;
@@ -98,6 +105,14 @@ struct VisualizerSettings {
             aspects[knob] = static_cast<int>(visualizerKnobInfo(knob).defaultAspect);
         }
         return aspects;
+    }
+
+    static std::array<int, kVisualizerEventCount> defaultEventReactions() {
+        std::array<int, kVisualizerEventCount> reactions;
+        for (int event = 0; event < kVisualizerEventCount; ++event) {
+            reactions[event] = static_cast<int>(visualizerEventInfo(event).defaultReaction);
+        }
+        return reactions;
     }
 
     static std::array<double, kVisualizerPictureAspectCount> defaultAspectStrengths() {

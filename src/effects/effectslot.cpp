@@ -1,6 +1,7 @@
 #include "effects/effectslot.h"
 
 #include <QDebug>
+#include <iterator>
 
 #include "control/controlencoder.h"
 #include "control/controlpushbutton.h"
@@ -93,6 +94,12 @@ EffectSlot::EffectSlot(const QString& group,
     m_pControlLoadedEffect->connectValueChangeRequest(
             this,
             &EffectSlot::slotLoadedEffectRequest);
+
+    m_pControlLoadBuiltin = std::make_unique<ControlObject>(
+            ConfigKey(m_group, "load_builtin"));
+    m_pControlLoadBuiltin->connectValueChangeRequest(
+            this,
+            &EffectSlot::slotLoadBuiltinRequest);
 
     connect(m_pVisibleEffects.get(),
             &VisibleEffectsList::visibleEffectsListChanged,
@@ -528,6 +535,33 @@ void EffectSlot::slotLoadedEffectRequest(double value) {
     }
     // loadEffectInner calls setAndConfirm
     loadEffectWithDefaults(m_pVisibleEffects->at(index));
+}
+
+void EffectSlot::slotLoadBuiltinRequest(double value) {
+    // Custom build: the numbers controller mappings use (keep them stable).
+    static const char* const kBuiltinIds[] = {
+            "org.mixxx.effects.tremolo",    // 1
+            "org.mixxx.effects.echo",       // 2
+            "org.mixxx.effects.flanger",    // 3
+            "org.mixxx.effects.phaser",     // 4
+            "org.mixxx.effects.bitcrusher", // 5
+            "org.mixxx.effects.reverb",     // 6
+            "org.mixxx.effects.filter",     // 7
+            "org.mixxx.effects.whitenoise", // 8
+    };
+    const int index = static_cast<int>(value) - 1;
+    if (index < 0 || index >= static_cast<int>(std::size(kBuiltinIds))) {
+        return;
+    }
+    const EffectManifestPointer pManifest = m_pBackendManager->getManifest(
+            QString::fromLatin1(kBuiltinIds[index]), EffectBackendType::BuiltIn);
+    if (!pManifest) {
+        return;
+    }
+    if (m_pManifest != pManifest) {
+        loadEffectWithDefaults(pManifest);
+    }
+    m_pControlLoadBuiltin->setAndConfirm(value);
 }
 
 void EffectSlot::visibleEffectsListChanged() {

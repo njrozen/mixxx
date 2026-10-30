@@ -240,6 +240,11 @@ void Tooltips::addStandardTooltips() {
             << tr("Microphone")
             << tr("Show/hide the Microphone section.");
 
+    add("show_library")
+            << tr("Library")
+            << tr("Show/hide the library. Hidden, the waveforms and the visualizer get its space; "
+                  "the maximized library (or the browse knob press on a controller) still opens it.");
+
     add("visualizer_enabled")
             << tr("Visualizer")
             << QString("%1: %2").arg(leftClick, tr("Turn the music visualizer on/off (in the default view)."))

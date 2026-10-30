@@ -42,6 +42,9 @@ enum class VisualizerKnob {
     Fx2DryWet,
     TempoLeft, // tempo slider of decks 1/3
     TempoRight,
+    JogLeft,    // jog wheel spin (decks 1/3), signed: faster spin = more
+    JogRight,   // jog wheel spin (decks 2/4)
+    Crossfader, // -1 (left) .. +1 (right)
     Count
 };
 
@@ -72,6 +75,9 @@ inline const VisualizerKnobInfo& visualizerKnobInfo(int knob) {
             {"Fx2DryWet", QT_TRANSLATE_NOOP("Visualizer", "FX2 dry/wet"), VisualizerAspect::Fx2Strength},
             {"TempoLeft", QT_TRANSLATE_NOOP("Visualizer", "Tempo slider, left (decks 1/3)"), VisualizerAspect::Nothing},
             {"TempoRight", QT_TRANSLATE_NOOP("Visualizer", "Tempo slider, right (decks 2/4)"), VisualizerAspect::Nothing},
+            {"JogLeft", QT_TRANSLATE_NOOP("Visualizer", "Jog wheel spin, left (decks 1/3)"), VisualizerAspect::Nothing},
+            {"JogRight", QT_TRANSLATE_NOOP("Visualizer", "Jog wheel spin, right (decks 2/4)"), VisualizerAspect::Nothing},
+            {"Crossfader", QT_TRANSLATE_NOOP("Visualizer", "Crossfader"), VisualizerAspect::Nothing},
     };
     return kKnobs[knob];
 }

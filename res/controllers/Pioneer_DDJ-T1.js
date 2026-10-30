@@ -1,15 +1,182 @@
 var DDJ = new components.ComponentContainer();
 
+// ---- Settings (Preferences > Controllers > Pioneer DDJ-T1 > Settings; see the <settings> in the .xml) ----
+
+DDJ.setting = function (name, fallback) {
+    try {
+        const value = engine.getSetting(name);
+        return value === undefined || value === null || value === "" ? fallback : value;
+    } catch (e) {
+        return fallback;
+    }
+};
+
+DDJ.loadSettings = function () {
+    // Tempo ranges the TEMPO RANGE button steps through (fractions of the track's speed).
+    DDJ.tempoRanges = [];
+    [4, 6, 8, 10, 16, 25, 50, 100].forEach(function (percent) {
+        if (DDJ.setting("tempoRange" + percent, [6, 10, 16, 100].indexOf(percent) >= 0)) {
+            DDJ.tempoRanges.push(percent / 100);
+        }
+    });
+    if (DDJ.tempoRanges.length === 0) {
+        DDJ.tempoRanges = [0.06, 0.10, 0.16, 1.0];
+    }
+    DDJ.tempoRangeKeepsTempo = DDJ.setting("tempoRangeKeepsTempo", true);
+
+    DDJ.treeTapSwitches = DDJ.setting("treeTapSwitches", true);
+
+    // Pad modes the MOVE/HOT CUE button steps through, in order.
+    const defaultModes = ["hotcue", "move", "padfx", "roll", "beatloop", "sampler"];
+    DDJ.padModes = [];
+    for (let i = 1; i <= 6; i++) {
+        const mode = DDJ.setting("padMode" + i, defaultModes[i - 1]);
+        if (mode !== "none" && DDJ.padModes.indexOf(mode) < 0) {
+            DDJ.padModes.push(mode);
+        }
+    }
+    if (DDJ.padModes.indexOf("hotcue") < 0) {
+        DDJ.padModes.unshift("hotcue");
+    }
+    // Beat loop and roll sizes for pads 1-4 and (with SHIFT) 5-8.
+    DDJ.loopSizes = {
+        short: [0.25, 0.5, 1, 2, 4, 8, 16, 32],
+        normal: [1, 2, 4, 8, 0.25, 0.5, 16, 32],
+    }[DDJ.setting("loopSizes", "normal")] || [1, 2, 4, 8, 0.25, 0.5, 16, 32];
+    DDJ.rollSizes = {
+        short: [0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8],
+        long: [0.125, 0.25, 0.5, 1, 2, 4, 8, 16],
+    }[DDJ.setting("rollSizes", "short")] || [0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8];
+    DDJ.samplersPerSide = DDJ.setting("samplerBank", "side") === "side";
+
+    // Pad FX: effect and beat fraction for pads 1-8, and the effect unit they use.
+    const defaultFx = [["trans", 0.25], ["trans", 0.125], ["echo", 0.5], ["flanger", 2],
+        ["trans", 0.0625], ["echo", 1], ["reverb", 1], ["bitcrush", 1]];
+    DDJ.padFx = [null];
+    for (let i = 1; i <= 8; i++) {
+        DDJ.padFx.push({
+            effect: DDJ.setting("padFx" + i, defaultFx[i - 1][0]),
+            beats: parseFloat(DDJ.setting("padFxBeats" + i, String(defaultFx[i - 1][1]))) || defaultFx[i - 1][1],
+        });
+    }
+    DDJ.padFxUnit = Math.min(4, Math.max(3, DDJ.setting("padFxUnit", 3)));
+
+    // Spare buttons: what each one does.
+    DDJ.buttonActions = {};
+    const defaultActions = {
+        functionButton: "rollHold", shiftFunction: "vizNext", shiftIn: "vizPrev", shiftOut: "vizRandom",
+        shiftActive: "slip", shiftPlay: "censor", shiftKeylock: "vizStyleNext", shiftFilter: "vizStyleLock",
+        shiftLoopPress: "library", shiftPanel: "padHome",
+    };
+    Object.keys(defaultActions).forEach(function (button) {
+        DDJ.buttonActions[button] = DDJ.setting(button + "Action", defaultActions[button]);
+    });
+};
+
 DDJ.init = function (id, debugging) {
+    DDJ.loadSettings();
+    // Sampler mode plays samplers 1-8 (or 1-16, one bank per side).
+    if (engine.getValue("[App]", "num_samplers") < 16) {
+        engine.setValue("[App]", "num_samplers", 16);
+    }
     DDJ.deckA = new DDJ.Deck(1, 0);
     DDJ.deckB = new DDJ.Deck(2, 1);
     DDJ.deckC = new DDJ.Deck(3, 2);
     DDJ.deckD = new DDJ.Deck(4, 3);
     DDJ.fx1 = new DDJ.FxUnit(1);
     DDJ.fx2 = new DDJ.FxUnit(2);
+    DDJ.browser = new DDJ.Browser();
+};
 
+// ---- Browser: rotary selector, TREE, as in the manual ----
+//  Turn: move in the track list (or in the tree while TREE is held).
+//  Hold TREE + turn: move in the tree (folders, playlists, crates...); hold TREE + press the knob:
+//  open / close the folder. A short press on TREE alone switches between the tree and the track
+//  list for good (setting "treeTapSwitches"), so you can browse one-handed.
+//  Press the knob: the big (maximized) library on / off.
+DDJ.Browser = function () {
+    const browser = this;
+    const sidebar = 2;
+    const tracks = 3;
+    this.treeHeld = false;
+    this.treeUsed = false;
+    this.tree = function (_, __, value, ___, ____) {
+        if (value > 0) {
+            browser.treeHeld = true;
+            browser.treeUsed = false;
+            browser.focusBefore = engine.getValue("[Library]", "focused_widget");
+            engine.setValue("[Library]", "focused_widget", sidebar);
+            return;
+        }
+        browser.treeHeld = false;
+        if (browser.treeUsed || !DDJ.treeTapSwitches) {
+            engine.setValue("[Library]", "focused_widget", tracks);
+        } else {
+            // Tap: stay in the tree, or go back to the tracks if the tree had the focus already.
+            engine.setValue("[Library]", "focused_widget", browser.focusBefore === sidebar ? tracks : sidebar);
+        }
+    };
+    this.turn = function (_, __, value, ___, ____) {
+        const steps = value < 0x40 ? value : value - 0x80;
+        if (browser.treeHeld) {
+            browser.treeUsed = true;
+        }
+        engine.setValue("[Library]", "MoveVertical", steps);
+    };
+    this.press = function (_, __, value, ___, ____) {
+        if (value === 0) {
+            return;
+        }
+        if (browser.treeHeld) {
+            browser.treeUsed = true;
+            engine.setValue("[Library]", "GoToItem", 1);
+            return;
+        }
+        engine.setValue("[Skin]", "show_maximized_library", engine.getValue("[Skin]", "show_maximized_library") ? 0 : 1);
+    };
+};
 
-}
+// What the spare buttons can do (setting "<button>Action"). `pressed` is false on release.
+DDJ.doAction = function (action, channel, deck, pressed) {
+    const toggle = function (group, key) {
+        engine.setValue(group, key, engine.getValue(group, key) ? 0 : 1);
+    };
+    const hold = function (group, key) {
+        engine.setValue(group, key, pressed ? 1 : 0);
+    };
+    const viz = "[Visualizer]";
+    switch (action) {
+    case "rollHold": // slip roll at the AUTO LOOP size while held
+        hold(channel, "beatlooproll_activate");
+        return;
+    case "censor": // reverse roll (slip) while held
+        hold(channel, "reverseroll");
+        return;
+    }
+    if (!pressed) {
+        return;
+    }
+    switch (action) {
+    case "slip": toggle(channel, "slip_enabled"); break;
+    case "quantize": toggle(channel, "quantize"); break;
+    case "vizNext": engine.setValue(viz, "next_preset", 1); break;
+    case "vizPrev": engine.setValue(viz, "prev_preset", 1); break;
+    case "vizRandom": engine.setValue(viz, "random_preset", 1); break;
+    case "vizLock": toggle(viz, "lock"); break;
+    case "vizStyleNext": engine.setValue(viz, "next_art_style", 1); break;
+    case "vizStyleLock": toggle(viz, "art_style_lock"); break;
+    case "vizSource": engine.setValue(viz, "next_source", 1); break;
+    case "vizOnOff": toggle(viz, "enabled"); break;
+    case "vizView": engine.setValue(viz, "next_view", 1); break;
+    case "vizFullscreen": toggle(viz, "fullscreen"); break;
+    case "library": toggle("[Skin]", "show_library"); break;
+    case "libraryMax": toggle("[Skin]", "show_maximized_library"); break;
+    case "padHome": engine.setValue(channel, "pad_mode", 0); break;
+    }
+};
+
+// The beat fraction names the settings use, smallest first.
+DDJ.fractions = [0.0625, 0.125, 0.25, 0.5, 1, 2, 4];
 
 DDJ.shutdown = function () {
     // send MIDI messages to turn off the lights of the controller
@@ -46,6 +213,11 @@ DDJ.Deck = function (deckNumber, midiChannel) {
     });
 
     this.autoLoopLength = function (_, __, value, ___, ____) {
+        // Holding a Pad FX pad: the knob sets that pad's beat fraction instead.
+        if (deck.heldFxPad > 0) {
+            deck.padFxFraction(value < 0x40);
+            return;
+        }
         const currentValue = engine.getParameter(channel, "beatloop_size");
         const nextValue = value < 0x40 ? currentValue * 2 : currentValue / 2;
         if (nextValue >= 0.03125 && nextValue <= 512) {
@@ -53,12 +225,15 @@ DDJ.Deck = function (deckNumber, midiChannel) {
         }
     };
 
-    // Tempo Range button: cycle the tempo slider range 6% -> 10% -> 16% -> 100%
+    // TEMPO RANGE button: the next tempo range from the settings (default 6% -> 10% -> 16% -> 100%).
+    // By default the track keeps its speed (like rekordbox / Traktor): the slider value is rescaled
+    // to the new range, and the physical slider takes over again once it reaches that position
+    // (soft takeover). Otherwise the slider position sets the new speed straight away.
     this.tempoRange = function (_, __, value, ___, ____) {
         if (value === 0) {
             return; // ignore button release
         }
-        const ranges = [0.06, 0.10, 0.16, 1.0];
+        const ranges = DDJ.tempoRanges;
         const current = engine.getValue(channel, "rateRange");
         let next = ranges[0];
         for (let i = 0; i < ranges.length; i++) {
@@ -67,7 +242,14 @@ DDJ.Deck = function (deckNumber, midiChannel) {
                 break;
             }
         }
-        engine.setValue(channel, "rateRange", next);
+        if (DDJ.tempoRangeKeepsTempo && current > 0) {
+            const rate = engine.getValue(channel, "rate");
+            const scaled = Math.max(-1, Math.min(1, rate * current / next));
+            engine.setValue(channel, "rateRange", next);
+            engine.setValue(channel, "rate", scaled);
+        } else {
+            engine.setValue(channel, "rateRange", next);
+        }
     };
 
     this.hotcues = [];
@@ -205,17 +387,28 @@ DDJ.Deck = function (deckNumber, midiChannel) {
         };
     });
 
-    // MOVE/HOT CUE selector (0x2A): the four pads are hot cues, or the move panel. Kept in the deck's
-    // pad_mode control (custom build), so the HID lights mapping can show it.
+    // MOVE/HOT CUE selector (0x2A): the next pad mode from the settings (hot cues, move panel, Pad FX,
+    // roll, beat loop, sampler); SHIFT + it goes back to hot cues by default. The mode is kept in the
+    // deck's pad_mode control (custom build) so the HID lights mapping can show it:
+    //   0 = hot cues, 1 = move panel, 2 = beat loop, 3 = roll, 4 = Pad FX, 5 = sampler.
     //   Move panel: pad 1 / 2 = SIZE smaller / bigger (the beat jump size), pad 3 / 4 = BWD / FWD,
     //   MODE (the DELETE button) = what BWD / FWD move: beat jump, loop, loop in, loop out.
+    const modeNumbers = {hotcue: 0, move: 1, beatloop: 2, roll: 3, padfx: 4, sampler: 5};
+    const padMode = function () {
+        return engine.getValue(channel, "pad_mode");
+    };
     this.panelButton = function (_, __, value, ___, ____) {
-        if (value > 0) {
-            engine.setValue(channel, "pad_mode", engine.getValue(channel, "pad_mode") > 0 ? 0 : 1);
+        if (value === 0) {
+            return;
         }
+        const modes = DDJ.padModes.map(function (name) {
+            return modeNumbers[name];
+        });
+        const index = modes.indexOf(padMode());
+        engine.setValue(channel, "pad_mode", modes[(index + 1) % modes.length]);
     };
     const movePanel = function () {
-        return engine.getValue(channel, "pad_mode") > 0;
+        return padMode() === 1;
     };
     const panelLeds = engine.makeConnection(channel, "pad_mode", function (value) {
         midi.sendShortMsg(status, 0x2B, value > 0 ? 0x7F : 0x00); // MOVE
@@ -251,7 +444,8 @@ DDJ.Deck = function (deckNumber, midiChannel) {
     };
 
     // MODE / DELETE button (0x2D, or 0x5E while SHIFT is held). Hot cues: hold it and press a pad to
-    // clear that hot cue. Move panel: each press picks the next move mode.
+    // clear that hot cue. Sampler: hold it and press a pad to stop that sampler. Move panel: each
+    // press picks the next move mode.
     this.deleteHeld = false;
     this.deleteButton = function (_, __, value, ___, ____) {
         if (movePanel()) {
@@ -266,16 +460,133 @@ DDJ.Deck = function (deckNumber, midiChannel) {
         midi.sendShortMsg(status, 0x5E, value > 0 ? 0x7F : 0x00);
     };
 
-    // Pads: hot cues 1-4 unshifted, 5-8 with SHIFT (the controller sends different notes while SHIFT
-    // is held); on the move panel both act as SIZE / SIZE / BWD / FWD.
+    // ---- Pad FX (like the FLX4's): hold a pad for its effect at its beat fraction ----
+    // The effects run in effect unit 3 (setting padFxUnit), loaded by the custom build's load_builtin:
+    // TRANS = Tremolo with a square wave (beats per cut), Echo, Flanger, Reverb, Bitcrush, and a
+    // low / high cut filter. While a pad is held, turning AUTO LOOP changes its beat fraction
+    // (1/16 ... 4); the pad keeps it.
+    const fxUnit = "[EffectRack1_EffectUnit" + DDJ.padFxUnit + "]";
+    const fxSlotGroup = function (slot) {
+        return "[EffectRack1_EffectUnit" + DDJ.padFxUnit + "_Effect" + slot + "]";
+    };
+    // effect -> [slot, load_builtin number, Dry+Wet mix?]
+    const fxTypes = {
+        trans: [1, 1, false], echo: [2, 2, true], flanger: [3, 3, false], reverb: [3, 6, true],
+        bitcrush: [3, 5, false], lowcut: [3, 7, false], highcut: [3, 7, false], phaser: [3, 4, false],
+    };
+    const applyFx = function (fx) {
+        const type = fxTypes[fx.effect] || fxTypes.trans;
+        const group = fxSlotGroup(type[0]);
+        engine.setValue(group, "load_builtin", type[1]);
+        const set = function (key, value) {
+            engine.setValue(group, key, value);
+        };
+        switch (fx.effect) {
+        case "echo":
+            set("parameter1", Math.min(2, fx.beats)); // delay
+            set("parameter2", 0.6);                   // feedback
+            set("parameter4", 1);                     // send
+            set("button_parameter1", 1);              // quantize
+            break;
+        case "flanger":
+            set("parameter1", Math.max(0.25, fx.beats)); // beats per sweep
+            break;
+        case "reverb":
+            set("parameter4", 1); // send
+            break;
+        case "bitcrush":
+            set("parameter1", 6);                                  // bit depth
+            set("parameter2", Math.max(0.05, 0.4 / Math.max(fx.beats, 0.25)));
+            break;
+        case "lowcut":
+            engine.setParameter(group, "parameter1", 1); // low pass fully open
+            set("parameter3", 1200);                     // high pass corner (Hz)
+            break;
+        case "highcut":
+            set("parameter1", 900);                      // low pass corner (Hz)
+            engine.setParameter(group, "parameter3", 0); // high pass fully open
+            break;
+        case "phaser":
+            break;
+        default: // trans: square-wave tremolo, `beats` per cut
+            set("parameter1", 1);                                      // depth
+            set("parameter2", Math.min(16, Math.max(0.25, 1 / fx.beats))); // rate (cuts per beat)
+            set("parameter3", 0.5);                                    // width
+            set("parameter4", 0.005);                                  // waveform: square
+            set("parameter5", 0);                                      // phase
+            set("button_parameter1", 1);                               // quantize
+        }
+        return type;
+    };
+    this.heldFxPad = 0;
+    this.padFx = function (pad, pressed) {
+        const fx = DDJ.padFx[pad];
+        if (pressed) {
+            deck.heldFxPad = pad;
+            const type = applyFx(fx);
+            engine.setValue(fxUnit, "mix_mode", type[2] ? 1 : 0);
+            engine.setValue(fxUnit, "mix", 1);
+            for (let slot = 1; slot <= 3; slot++) {
+                engine.setValue(fxSlotGroup(slot), "enabled", slot === type[0] ? 1 : 0);
+            }
+            engine.setValue(fxUnit, "group_" + channel + "_enable", 1);
+            engine.setValue(fxUnit, "enabled", 1);
+            return;
+        }
+        if (deck.heldFxPad === pad) {
+            deck.heldFxPad = 0;
+            engine.setValue(fxUnit, "group_" + channel + "_enable", 0);
+        }
+    };
+    // Beat fraction of the held pad, one step per AUTO LOOP click.
+    this.padFxFraction = function (up) {
+        const fx = DDJ.padFx[deck.heldFxPad];
+        let index = DDJ.fractions.indexOf(fx.beats);
+        if (index < 0) {
+            index = 2;
+        }
+        index = Math.max(0, Math.min(DDJ.fractions.length - 1, index + (up ? 1 : -1)));
+        fx.beats = DDJ.fractions[index];
+        applyFx(fx);
+    };
+    // Load TRANS and Echo ahead of time, so the first press sounds straight away.
+    if (deckNumber === 1) {
+        engine.setValue(fxSlotGroup(1), "load_builtin", 1);
+        engine.setValue(fxSlotGroup(2), "load_builtin", 2);
+    }
+
+    // Sampler pads: samplers 1-8 (or 9-16 on the right side, setting samplerBank).
+    const samplerOffset = DDJ.samplersPerSide && midiChannel % 2 === 1 ? 8 : 0;
+
+    // Pads 1-4 unshifted, 5-8 with SHIFT (the controller sends different notes while SHIFT is held).
     this.pads = [];
     for (let i = 1; i <= 8; i++) {
         this.pads[i] = function (_, __, value, ___, ____) {
-            if (movePanel()) {
-                if (value > 0) {
+            const pressed = value > 0;
+            switch (padMode()) {
+            case 1: // move panel: SIZE / SIZE / BWD / FWD
+                if (pressed) {
                     deck.move((i - 1) % 4);
                 }
                 return;
+            case 2: // beat loop
+                if (pressed) {
+                    engine.setValue(channel, "beatloop_" + DDJ.loopSizes[i - 1] + "_toggle", 1);
+                }
+                return;
+            case 3: // roll (slip) while held
+                engine.setValue(channel, "beatlooproll_" + DDJ.rollSizes[i - 1] + "_activate", pressed ? 1 : 0);
+                return;
+            case 4:
+                deck.padFx(i, pressed);
+                return;
+            case 5: {
+                const sampler = "[Sampler" + (samplerOffset + i) + "]";
+                if (pressed) {
+                    engine.setValue(sampler, deck.deleteHeld ? "stop" : "cue_gotoandplay", 1);
+                }
+                return;
+            }
             }
             if (deck.deleteHeld) {
                 if (value > 0) {
@@ -305,6 +616,15 @@ DDJ.Deck = function (deckNumber, midiChannel) {
     if (filterLed) {
         filterLed.trigger();
     }
+
+    // Spare buttons (FUNCTION, and SHIFT with IN, OUT, ACTIVE, PLAY, KEY LOCK, FILTER, AUTO LOOP press,
+    // MOVE/HOT CUE, FUNCTION): each does what its setting says (DDJ.doAction).
+    this.buttons = {};
+    Object.keys(DDJ.buttonActions).forEach(function (button) {
+        deck.buttons[button] = function (_, __, value, ___, ____) {
+            DDJ.doAction(DDJ.buttonActions[button], channel, deck, value > 0);
+        };
+    });
 
 
     // when called with JavaScript's 'new' keyword, a constructor function implicitly returns 'this'

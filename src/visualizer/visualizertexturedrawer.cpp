@@ -1,7 +1,11 @@
 #include "visualizer/visualizertexturedrawer.h"
 
+#include <QOpenGLContext>
+#include <QOpenGLExtraFunctions>
 #include <QtDebug>
 #include <array>
+
+#include "visualizer/visualizerrenderer.h"
 
 namespace {
 
@@ -83,6 +87,14 @@ void VisualizerTextureDrawer::draw(unsigned int texture, const QRectF& source, f
     m_pShader->enableAttributeArray(texcoordLocation);
     m_pShader->setAttributeArray(positionLocation, GL_FLOAT, positions.data(), 2);
     m_pShader->setAttributeArray(texcoordLocation, GL_FLOAT, texcoords.data(), 2);
+
+    // Wait on the GPU (not here) until the renderer's context has finished the picture.
+    if (void* pFence = VisualizerRenderer::pictureFence()) {
+        QOpenGLContext* pContext = QOpenGLContext::currentContext();
+        if (pContext && (pContext->format().version() >= qMakePair(3, 2) || pContext->isOpenGLES())) {
+            pContext->extraFunctions()->glWaitSync(static_cast<GLsync>(pFence), 0, GL_TIMEOUT_IGNORED);
+        }
+    }
 
     glDisable(GL_BLEND);
     glActiveTexture(GL_TEXTURE0);

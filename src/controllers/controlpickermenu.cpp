@@ -1499,6 +1499,11 @@ ControlPickerMenu::ControlPickerMenu(QWidget* pParent)
             tr("Show/hide cover art in the library"),
             pGuiMenu);
     addControl("[Skin]",
+            "show_library",
+            tr("Library Show/Hide"),
+            tr("Hide the library: more room for the waveforms and the visualizer (LateNight)"),
+            pGuiMenu);
+    addControl("[Skin]",
             "show_maximized_library",
             tr("Library Maximize/Restore"),
             tr("Maximize the track library to take up all the available screen "
