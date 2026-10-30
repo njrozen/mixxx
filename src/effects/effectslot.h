@@ -131,6 +131,7 @@ class EffectSlot : public QObject {
     void slotNextEffect(double v);
     void slotPrevEffect(double v);
     void slotLoadedEffectRequest(double value);
+    void slotLoadBuiltinRequest(double value);
     void slotClear(double v);
     void slotEffectSelector(double v);
     void slotEffectMetaParameter(double v, bool force = false);
@@ -185,6 +186,9 @@ class EffectSlot : public QObject {
     std::unique_ptr<ControlObject> m_pControlNextEffect;
     std::unique_ptr<ControlObject> m_pControlPrevEffect;
     std::unique_ptr<ControlObject> m_pControlLoadedEffect;
+    // Custom build: load_builtin loads a built-in effect by number (see
+    // slotLoadBuiltinRequest), so controller scripts can pick one by name.
+    std::unique_ptr<ControlObject> m_pControlLoadBuiltin;
     std::unique_ptr<ControlEncoder> m_pControlEffectSelector;
     std::unique_ptr<ControlObject> m_pControlClear;
     std::unique_ptr<ControlPotmeter> m_pControlMetaParameter;

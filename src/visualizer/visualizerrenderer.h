@@ -5,6 +5,7 @@
 #include <QSize>
 #include <QString>
 #include <QStringList>
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -46,9 +47,21 @@ class VisualizerRenderer : public QObject {
     void requestPresetData(const QString& name, const QByteArray& data, bool smoothTransition);
     /// Folder with the album covers, searched for textures after the preset textures.
     void setArtFolder(const QString& folder);
+    /// Live values for the preset (album art blend weights, see albumart::Layer::hostSlot).
+    void setHostValues(const std::array<float, 4>& values) {
+        m_hostValues = values;
+    }
 
-    /// Renders one frame (call once per display refresh).
-    void renderFrame();
+    /// Renders one frame (call once per display refresh). Skips frames to stay
+    /// at the frame rate from the settings; returns whether it rendered.
+    bool renderFrame();
+
+    /// GPU fence after the latest picture (nullptr if none). Views wait on it
+    /// on the GPU (glWaitSync) before drawing the picture, so rendering never
+    /// has to stall the main thread with glFinish.
+    static void* pictureFence() {
+        return s_pPictureFence;
+    }
 
     /// The finished picture; valid in any context sharing with Mixxx's.
     unsigned int texture() const;
@@ -98,6 +111,10 @@ class VisualizerRenderer : public QObject {
     bool m_pendingSmooth;
     QString m_artFolder;
     QStringList m_texturePaths; // last given to projectM
+    std::array<float, 4> m_hostValues{};
+    QElapsedTimer m_frameClock; // since the last rendered frame
+    bool m_useFences;           // the context can do GL sync objects (GL 3.2+)
+    static void* s_pPictureFence;
     QElapsedTimer m_clock;
     std::vector<float> m_audio;
 };

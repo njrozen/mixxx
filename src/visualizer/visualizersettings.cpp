@@ -79,6 +79,15 @@ VisualizerSettings VisualizerSettings::load(const UserSettingsPointer& pConfig) 
     s.artDecks = qBound(0, pConfig->getValue(key("ArtDecks"), s.artDecks), kVisualizerArtDeckChoices - 1);
     s.artStyle = qBound(0, pConfig->getValue(key("ArtStyle"), s.artStyle), albumart::kStyleCount - 1);
     s.artCycleStyles = pConfig->getValue(key("ArtCycleStyles"), s.artCycleStyles);
+    s.artSmoothBlend = pConfig->getValue(key("ArtSmoothBlend"), s.artSmoothBlend);
+    s.renderScale = qBound(25, pConfig->getValue(key("RenderScale"), s.renderScale), 100);
+    for (int event = 0; event < kVisualizerEventCount; ++event) {
+        const ConfigKey eventKey(kGroup,
+                QStringLiteral("EventReaction_") + QString::fromLatin1(visualizerEventInfo(event).configId));
+        s.eventReactions[event] = qBound(0,
+                pConfig->getValue(eventKey, s.eventReactions[event]),
+                kVisualizerReactionCount - 1);
+    }
     s.artParams.fineBands = pConfig->getValue(key("ArtFineBands"), s.artParams.fineBands);
     for (int i = 0; i < albumart::kParamCount; ++i) {
         const auto param = static_cast<albumart::Param>(i);
@@ -137,6 +146,14 @@ void VisualizerSettings::save(const UserSettingsPointer& pConfig) const {
     pConfig->setValue(key("ArtDecks"), artDecks);
     pConfig->setValue(key("ArtStyle"), artStyle);
     pConfig->setValue(key("ArtCycleStyles"), artCycleStyles);
+    pConfig->setValue(key("ArtSmoothBlend"), artSmoothBlend);
+    pConfig->setValue(key("RenderScale"), renderScale);
+    for (int event = 0; event < kVisualizerEventCount; ++event) {
+        pConfig->setValue(ConfigKey(kGroup,
+                                  QStringLiteral("EventReaction_") +
+                                          QString::fromLatin1(visualizerEventInfo(event).configId)),
+                eventReactions[event]);
+    }
     pConfig->setValue(key("ArtFineBands"), artParams.fineBands);
     for (int i = 0; i < albumart::kParamCount; ++i) {
         const auto param = static_cast<albumart::Param>(i);

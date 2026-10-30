@@ -47,6 +47,8 @@ constexpr float kLookSmoothing = 0.15f; // per frame, so knob moves glide
 constexpr int kArtSize = 512;           // pixels, square
 constexpr qint64 kArtCheckMs = 250;     // how often the decks are checked for other covers
 constexpr qint64 kArtMinChangeMs = 1500; // between album art presets following the decks
+constexpr float kKickDecay = 0.88f;      // per frame: event kicks and jog spin fade out
+constexpr float kBlendGlide = 0.25f;     // per frame: smooth cover blend follows the faders
 
 bool isLeftDeck(int deckIndex) {
     return deckIndex % 2 == 0; // [Channel1], [Channel3]
@@ -77,6 +79,7 @@ VisualizerManager::VisualizerManager(UserSettingsPointer pConfig,
           m_pPlayerManager(pPlayerManager),
           m_settings(VisualizerSettings::load(pConfig)),
           m_pShowWaveforms(nullptr),
+          m_pShowLibrary(nullptr),
           m_tickConnected(false),
           m_position(-1),
           m_showingArt(false),
@@ -218,6 +221,16 @@ VisualizerManager::VisualizerManager(UserSettingsPointer pConfig,
         }
         m_fxUnits.push_back(std::move(pUnit));
     }
+    // "Effect switched on": any effect or unit of the four effect units (pad FX included).
+    for (int unit = 1; unit <= 4; ++unit) {
+        const QString group = QStringLiteral("[EffectRack1_EffectUnit%1]").arg(unit);
+        watchEvent(group, QStringLiteral("enabled"), VisualizerEvent::EffectOn);
+        for (int effect = 1; effect <= 3; ++effect) {
+            watchEvent(QStringLiteral("[EffectRack1_EffectUnit%1_Effect%2]").arg(unit).arg(effect),
+                    QStringLiteral("enabled"),
+                    VisualizerEvent::EffectOn);
+        }
+    }
 
     if (m_pPlayerManager) {
         connect(m_pPlayerManager.get(),
@@ -323,9 +336,15 @@ void VisualizerManager::stopRenderer() {
 void VisualizerManager::updateWindowAndPanels() {
     const bool on = m_pRenderer && m_pRenderer->isRunning();
     const VisualizerPlacement where = placement();
-    m_pShowAbove->forceSet(on && where == VisualizerPlacement::AboveWaveforms ? 1.0 : 0.0);
-    m_pShowBelow->forceSet(on && where == VisualizerPlacement::BelowWaveforms ? 1.0 : 0.0);
-    m_pShowAboveLibrary->forceSet(on && where == VisualizerPlacement::AboveLibrary ? 1.0 : 0.0);
+    // With the library hidden, a panel view moves into the library's space and
+    // grows to fill it (WVisualizer), instead of a thin strip.
+    const bool panel = where == VisualizerPlacement::AboveWaveforms ||
+            where == VisualizerPlacement::BelowWaveforms || where == VisualizerPlacement::AboveLibrary;
+    const bool intoLibrarySpace = panel && libraryHidden();
+    m_pShowAbove->forceSet(on && !intoLibrarySpace && where == VisualizerPlacement::AboveWaveforms ? 1.0 : 0.0);
+    m_pShowBelow->forceSet(on && !intoLibrarySpace && where == VisualizerPlacement::BelowWaveforms ? 1.0 : 0.0);
+    m_pShowAboveLibrary->forceSet(
+            on && (where == VisualizerPlacement::AboveLibrary || intoLibrarySpace) ? 1.0 : 0.0);
     // The skin hides the whole waveform area only when neither the waveforms nor a panel in it is shown.
     const bool waveforms = !m_pShowWaveforms || !m_pShowWaveforms->valid() || m_pShowWaveforms->toBool();
     m_pShowWaveformArea->forceSet(waveforms || m_pShowAbove->toBool() || m_pShowBelow->toBool() ? 1.0 : 0.0);
@@ -345,7 +364,21 @@ void VisualizerManager::onSkinLoaded() {
             this,
             ControlFlag::NoAssertIfMissing);
     m_pShowWaveforms->connectValueChanged(this, [this](double) { updateWindowAndPanels(); });
+    // [Skin],show_library (LIBRARY button): the panel takes the library's space.
+    delete m_pShowLibrary;
+    m_pShowLibrary = new ControlProxy(QStringLiteral("[Skin]"),
+            QStringLiteral("show_library"),
+            this,
+            ControlFlag::NoAssertIfMissing);
+    m_pShowLibrary->connectValueChanged(this, [this](double) {
+        updateWindowAndPanels();
+        emit embeddedHeightChanged(embeddedHeight());
+    });
     updateWindowAndPanels();
+}
+
+bool VisualizerManager::libraryHidden() const {
+    return m_pShowLibrary && m_pShowLibrary->valid() && !m_pShowLibrary->toBool();
 }
 
 void VisualizerManager::slotTick() {
@@ -353,9 +386,36 @@ void VisualizerManager::slotTick() {
         return;
     }
     updateArt();
+    updateEvents();
+    // Nothing shows the picture (all views hidden): don't spend the GPU on it.
+    if (!anyViewVisible()) {
+        return;
+    }
     m_pRenderer->setLook(computeLook());
     m_pRenderer->setSize(wantedRenderSize());
+    updateArtBlend();
     m_pRenderer->renderFrame();
+}
+
+bool VisualizerManager::anyViewVisible() const {
+    if (m_pWindow && m_pWindow->isVisible()) {
+        return true;
+    }
+    for (const QPointer<QWidget>& pView : m_views) {
+        if (pView && pView->isVisible()) {
+            return true;
+        }
+    }
+    if (placement() == VisualizerPlacement::BehindWaveforms) {
+        for (const QPointer<QWidget>& pWaveform : m_backgroundWaveforms) {
+            if (pWaveform && pWaveform->isVisible()) {
+                return true;
+            }
+        }
+        // The waveforms register themselves when they first draw.
+        return m_backgroundWaveforms.isEmpty();
+    }
+    return false;
 }
 
 void VisualizerManager::registerView(QWidget* pView) {
@@ -400,7 +460,9 @@ QSize VisualizerManager::wantedRenderSize() const {
         const QPointer<QWidget>& pFirst = m_backgroundWaveforms.first();
         grow(backgroundArea().size(), pFirst ? pFirst->devicePixelRatioF() : 1.0);
     }
-    return size;
+    // Render resolution (preferences): fewer pixels, much less GPU work.
+    const double scale = m_settings.renderScale / 100.0;
+    return QSize(qRound(size.width() * scale), qRound(size.height() * scale));
 }
 
 bool VisualizerManager::waveformBackground(QWidget* pWaveform,
@@ -743,7 +805,7 @@ void VisualizerManager::slotPresetFailed(const QString& path, const QString& mes
 
 // ---- Mixer: preset triggers and knob-driven picture changes ----
 
-void VisualizerManager::trigger(const char* pReason) {
+void VisualizerManager::trigger(const char* pReason, Step step) {
     if (!m_pRenderer || m_pLock->toBool()) {
         return;
     }
@@ -752,7 +814,63 @@ void VisualizerManager::trigger(const char* pReason) {
     }
     m_sinceTrigger.restart();
     qDebug() << "Visualizer: preset change on" << pReason;
-    changePreset(Step::Next);
+    changePreset(step);
+}
+
+// ---- Events from the mixer and controllers ----
+
+void VisualizerManager::watchEvent(const QString& group, const QString& item, VisualizerEvent event, bool anyChange) {
+    auto* pProxy = new ControlProxy(group, item, this, ControlFlag::NoAssertIfMissing);
+    pProxy->connectValueChanged(this, [this, event, anyChange](double value) {
+        if (anyChange || value > 0) {
+            fireEvent(event);
+        }
+    });
+}
+
+void VisualizerManager::fireEvent(VisualizerEvent event) {
+    const auto reaction = static_cast<VisualizerReaction>(
+            m_settings.eventReactions[static_cast<int>(event)]);
+    switch (reaction) {
+    case VisualizerReaction::Nothing:
+        return;
+    case VisualizerReaction::NextPreset:
+        trigger(qPrintable(visualizerEventInfo(static_cast<int>(event)).configId));
+        return;
+    case VisualizerReaction::RandomPreset:
+        trigger(qPrintable(visualizerEventInfo(static_cast<int>(event)).configId), Step::Random);
+        return;
+    default:
+        // Kicks: Flash .. KaleidoscopeKick in that order.
+        m_kicks[static_cast<int>(reaction) - static_cast<int>(VisualizerReaction::Flash)] = 1.f;
+        return;
+    }
+}
+
+void VisualizerManager::updateEvents() {
+    // Any controller message since the last frame.
+    const unsigned int inputs = visualizer::controllerInputCount.load(std::memory_order_relaxed);
+    if (inputs != m_lastControllerInputs) {
+        m_lastControllerInputs = inputs;
+        fireEvent(VisualizerEvent::ControllerButton);
+    }
+    for (float& kick : m_kicks) {
+        kick *= kKickDecay;
+    }
+    for (double& spin : m_jogSpin) {
+        spin *= kKickDecay;
+    }
+    // Scratching moves the track by itself (no jog messages): use its speed.
+    for (int deck = 0; deck < static_cast<int>(m_decks.size()); ++deck) {
+        const DeckWatch& watch = *m_decks[deck];
+        if (watch.pScratching->toBool()) {
+            const double speed = qBound(-1.0, watch.pScratch->get() / 3.0, 1.0);
+            double& spin = m_jogSpin[deck % 2];
+            if (qAbs(speed) > qAbs(spin)) {
+                spin = speed;
+            }
+        }
+    }
 }
 
 void VisualizerManager::slotNumberOfDecksChanged(int decks) {
@@ -776,10 +894,28 @@ void VisualizerManager::connectDeck(int deckIndex) {
     pWatch->pFilterEnabled = poll(filterGroup, QStringLiteral("enabled"));
     pWatch->pRate = poll(group, QStringLiteral("rate"));
     pWatch->pOrientation = poll(group, QStringLiteral("orientation"));
+    pWatch->pScratching = poll(group, QStringLiteral("scratch2_enable"));
+    pWatch->pScratch = poll(group, QStringLiteral("scratch2"));
     pWatch->pCoverRequester = new QObject(this);
     ControlProxy* pPlay = pWatch->pPlay;
     ControlProxy* pVolume = pWatch->pVolume;
     m_decks.push_back(std::move(pWatch));
+
+    // Jog wheel turns (pitch bend / browsing the track): each message adds to the spin.
+    auto* pJog = new ControlProxy(group, QStringLiteral("jog"), this, ControlFlag::NoAssertIfMissing);
+    pJog->connectValueChanged(this, [this, deckIndex](double value) {
+        double& spin = m_jogSpin[deckIndex % 2];
+        spin = qBound(-1.5, spin + qBound(-10.0, value, 10.0) * 0.06, 1.5);
+    });
+
+    // Events for the visualizer's reactions (preferences).
+    watchEvent(QStringLiteral("[QuickEffectRack1_%1]").arg(group), QStringLiteral("enabled"), VisualizerEvent::FilterOn);
+    watchEvent(group, QStringLiteral("loop_enabled"), VisualizerEvent::LoopOn);
+    watchEvent(group, QStringLiteral("play"), VisualizerEvent::Play, true);
+    watchEvent(group, QStringLiteral("sync_enabled"), VisualizerEvent::Sync);
+    for (int hotcue = 1; hotcue <= 8; ++hotcue) {
+        watchEvent(group, QStringLiteral("hotcue_%1_activate").arg(hotcue), VisualizerEvent::HotCue);
+    }
 
     pPlay->connectValueChanged(this, [this](double) { updatePlayingDecks(); });
     pVolume->connectValueChanged(this, [this, deckIndex](double volume) {
@@ -936,6 +1072,11 @@ VisualizerLook VisualizerManager::computeLook() {
                 anyEffectOn ? fx.pMix->get() : 0;
     }
 
+    // Jog wheel spin (fading out after each turn) and the crossfader.
+    value[static_cast<int>(VisualizerKnob::JogLeft)] = qBound(-1.0, m_jogSpin[0], 1.0);
+    value[static_cast<int>(VisualizerKnob::JogRight)] = qBound(-1.0, m_jogSpin[1], 1.0);
+    value[static_cast<int>(VisualizerKnob::Crossfader)] = m_pCrossfader->get();
+
     // 2. Strength controls: they scale how strongly the other controls act.
     //    At rest a strength is x1; a knob turned fully up makes it x3, a
     //    centred control turned fully down (EQ, tempo) makes it x0.
@@ -996,7 +1137,21 @@ VisualizerLook VisualizerManager::computeLook() {
     m_look.saturation = glide(m_look.saturation, target.saturation);
     m_look.brightness = glide(m_look.brightness, target.brightness);
     m_look.reactivity = glide(m_look.reactivity, target.reactivity);
-    return m_look;
+
+    // Event kicks hit at once and fade out by themselves (no gliding in).
+    VisualizerLook look = m_look;
+    const auto kick = [this](VisualizerReaction reaction) {
+        return m_kicks[static_cast<int>(reaction) - static_cast<int>(VisualizerReaction::Flash)];
+    };
+    look.brightness *= 1.f + 0.8f * kick(VisualizerReaction::Flash);
+    look.zoom *= std::pow(2.f, 0.4f * kick(VisualizerReaction::ZoomKick));
+    look.rotation += 0.6f * kick(VisualizerReaction::SpinKick);
+    look.hue += 1.5f * kick(VisualizerReaction::ColorKick);
+    look.ripple += 1.2f * kick(VisualizerReaction::RippleKick);
+    if (kick(VisualizerReaction::KaleidoscopeKick) > 0.05f) {
+        look.kaleidoscope = qMax(look.kaleidoscope, 2.f + 6.f * kick(VisualizerReaction::KaleidoscopeKick));
+    }
+    return look;
 }
 
 // ---- Album art presets ----
@@ -1138,6 +1293,34 @@ std::vector<albumart::Layer> VisualizerManager::artLayers(QStringList* pTitles) 
         return layers;
     }
 
+    // Smooth blend: every cover is in the preset; how much of each shows comes
+    // from the faders and crossfader every frame (updateArtBlend), so moving
+    // them never needs a new preset.
+    if (choice == static_cast<int>(VisualizerArtDecks::Blend) && m_settings.artSmoothBlend) {
+        std::vector<int> withArt;
+        for (int deck = 0; deck < decks && deck < 4; ++deck) {
+            if (hasArt(deck)) {
+                withArt.push_back(deck);
+            }
+        }
+        if (withArt.size() >= 2) {
+            float shown = 0.f;
+            for (const int deck : withArt) {
+                add(deck, 1.f);
+                layers.back().hostSlot = deck;
+                shown += m_blendWeights[deck];
+            }
+            if (shown <= 0.f) {
+                // Nothing blended yet: start with equal shares.
+                for (const int deck : withArt) {
+                    m_blendWeights[deck] = 1.f / withArt.size();
+                }
+                m_pRenderer->setHostValues(m_blendWeights);
+            }
+            return layers;
+        }
+    }
+
     double loudest = 0.0;
     int loudestDeck = -1;
     for (int deck = 0; deck < decks; ++deck) {
@@ -1177,6 +1360,28 @@ std::vector<albumart::Layer> VisualizerManager::artLayers(QStringList* pTitles) 
         }
     }
     return layers;
+}
+
+void VisualizerManager::updateArtBlend() {
+    if (!m_showingArt || !m_settings.artSmoothBlend ||
+            m_settings.artDecks != static_cast<int>(VisualizerArtDecks::Blend)) {
+        return;
+    }
+    std::array<float, 4> target{};
+    float total = 0.f;
+    for (int deck = 0; deck < static_cast<int>(m_decks.size()) && deck < 4; ++deck) {
+        if (!m_decks[deck]->artTexture.empty()) {
+            target[deck] = static_cast<float>(deckLoudness(deck));
+            total += target[deck];
+        }
+    }
+    if (total <= 0.f) {
+        return; // nothing to hear: keep the last blend
+    }
+    for (int i = 0; i < 4; ++i) {
+        m_blendWeights[i] += (target[i] / total - m_blendWeights[i]) * kBlendGlide;
+    }
+    m_pRenderer->setHostValues(m_blendWeights);
 }
 
 bool VisualizerManager::showArt(bool smooth, bool force) {

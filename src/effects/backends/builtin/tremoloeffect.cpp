@@ -38,12 +38,13 @@ EffectManifestPointer TremoloEffect::getManifest() {
     rate->setShortName(QObject::tr("Rate"));
     rate->setDescription(QObject::tr(
             "Rate of the volume changes\n"
-            "4 beats - 1/8 beat if tempo is detected\n"
-            "1/4 Hz - 8 Hz if no tempo is detected"));
+            "4 beats - 1/16 beat if tempo is detected\n"
+            "1/4 Hz - 16 Hz if no tempo is detected"));
     rate->setValueScaler(
             EffectManifestParameter::ValueScaler::Logarithmic);
     rate->setUnitsHint(EffectManifestParameter::UnitsHint::Beats);
-    rate->setRange(1.0 / 4, 1, 8);
+    // Custom build: up to 16 per beat (1/16 beat), for the DDJ-T1 TRANS pad FX.
+    rate->setRange(1.0 / 4, 1, 16);
 
     EffectManifestParameterPointer width = pManifest->addParameter();
     width->setId("width");
