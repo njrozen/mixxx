@@ -115,6 +115,7 @@ DDJT1HID.init = function(id, debugging) {
     if (DDJT1HID.jogLight === "pulse" || DDJT1HID.jogLight === "spin") {
         DDJT1HID.animationTimer = engine.beginTimer(25, DDJT1HID.animateJogLights);
     }
+    DDJT1HID.blinkTimer = engine.beginTimer(280, DDJT1HID.blink);
     Object.keys(DDJT1HID.mixerLeds).forEach(function(name) {
         DDJT1HID.mixer[name] = [false, false, false, false];
     });
@@ -138,6 +139,10 @@ DDJT1HID.shutdown = function() {
     if (DDJT1HID.animationTimer !== 0) {
         engine.stopTimer(DDJT1HID.animationTimer);
         DDJT1HID.animationTimer = 0;
+    }
+    if (DDJT1HID.blinkTimer !== 0) {
+        engine.stopTimer(DDJT1HID.blinkTimer);
+        DDJT1HID.blinkTimer = 0;
     }
     DDJT1HID.connections.forEach(function(connection) {
         connection.disconnect();
@@ -194,16 +199,18 @@ DDJT1HID.connectDeck = function(deck) {
     }
     DDJT1HID.connect("[QuickEffectRack1_" + group + "]", "enabled", setLed("filterOn"));
 
-    // Pad mode, as switched by the MIDI mapping (the deck's pad_mode control, custom build):
-    // HOT CUE lit for hot cues, MOVE for the move panel, both for the other modes
-    // (Pad FX, roll, beat loop, sampler).
-    DDJT1HID.decks[deck].cuePanel = true;
+    // Pad mode, as switched by the MIDI mapping (custom build deck controls): pad_mode says what the
+    // pads do (for their lights), pad_page which of the mapping's pad modes it is, 1st to 6th, shown
+    // on HOT CUE / MOVE (see panelLights).
     DDJT1HID.decks[deck].padMode = 0;
+    DDJT1HID.decks[deck].padPage = 0;
     DDJT1HID.connect(group, "pad_mode", function(value) {
         DDJT1HID.decks[deck].padMode = value;
-        DDJT1HID.decks[deck].movePanel = value > 0;
-        DDJT1HID.decks[deck].cuePanel = value !== 1;
-        DDJT1HID.scheduleSend();
+        DDJT1HID.panelChanged();
+    });
+    DDJT1HID.connect(group, "pad_page", function(value) {
+        DDJT1HID.decks[deck].padPage = value;
+        DDJT1HID.panelChanged();
     });
     // MODE lit while BWD / FWD move the loop (not a beat jump).
     DDJT1HID.connect(group, "move_mode", function(value) {
@@ -214,7 +221,7 @@ DDJT1HID.connectDeck = function(deck) {
     // Anything you do on a deck's controls brings that deck to the front of its side.
     ["play", "cue_default", "rate", "jog", "scratch2_enable", "keylock", "beatloop_size",
         "loop_in", "loop_out", "reloop_toggle", "beats_translate_earlier", "beats_translate_later",
-        "pad_mode", "move_mode", "beatjump_size", "loop_start_position", "loop_end_position",
+        "pad_mode", "pad_page", "move_mode", "beatjump_size", "loop_start_position", "loop_end_position",
     ].forEach(function(key) {
         DDJT1HID.connect(group, key, function() {
             DDJT1HID.focusDeck(deck);
@@ -262,6 +269,47 @@ DDJT1HID.connectFxUnit = function(unitNumber) {
             leds["button" + m] = value > 0;
             DDJT1HID.scheduleSend();
         });
+    }
+};
+
+// HOT CUE / MOVE for each pad mode, by its place in the MIDI mapping's order (pad_page):
+// [HOT CUE, MOVE], each "on", "blink" or "off".
+DDJT1HID.panelPages = [
+    ["on", "off"],      // 1st (hot cues by default)
+    ["off", "on"],      // 2nd (move panel)
+    ["blink", "off"],   // 3rd
+    ["off", "blink"],   // 4th
+    ["on", "on"],       // 5th
+    ["blink", "blink"], // 6th
+];
+DDJT1HID.blinkOn = true;   // blinking lights: currently on
+DDJT1HID.blinkTimer = 0;
+
+// Whether HOT CUE (index 0) or MOVE (1) is lit for `state` right now.
+DDJT1HID.panelLight = function(state, index) {
+    const page = DDJT1HID.panelPages[Math.max(0, Math.min(5, state.padPage || 0))];
+    return page[index] === "on" || (page[index] === "blink" && DDJT1HID.blinkOn);
+};
+
+DDJT1HID.anyPanelBlinking = function() {
+    return DDJT1HID.sideDeck.some(function(deck) {
+        const page = DDJT1HID.panelPages[Math.max(0, Math.min(5, DDJT1HID.decks[deck].padPage || 0))];
+        return page[0] === "blink" || page[1] === "blink";
+    });
+};
+
+// A pad mode changed: show it at once, and again a moment later, so the HOT CUE / MOVE lights end up
+// right even if the controller lit them by itself when the button was pressed.
+DDJT1HID.panelChanged = function() {
+    DDJT1HID.send();
+    engine.beginTimer(150, DDJT1HID.send, true);
+};
+
+// Blinking HOT CUE / MOVE lights (about twice a second), only sent while a shown deck needs it.
+DDJT1HID.blink = function() {
+    DDJT1HID.blinkOn = !DDJT1HID.blinkOn;
+    if (DDJT1HID.anyPanelBlinking()) {
+        DDJT1HID.send();
     }
 };
 
@@ -361,7 +409,9 @@ DDJT1HID.send = function() {
             const field = DDJT1HID.deckLeds[name];
             // The pads show hot cues, or on the move panel which of its buttons there are.
             let on = state[name];
-            if (DDJT1HID.moveLeds.indexOf(name) >= 0) {
+            if (name === "cuePanel" || name === "movePanel") {
+                on = DDJT1HID.panelLight(state, name === "cuePanel" ? 0 : 1);
+            } else if (DDJT1HID.moveLeds.indexOf(name) >= 0) {
                 on = state.padMode === 1 && (name !== "moveMode" || state.moveMode);
             } else if (name.indexOf("hotcue") === 0) {
                 on = on && !(state.padMode > 0);

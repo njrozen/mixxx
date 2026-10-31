@@ -171,8 +171,28 @@ DDJ.doAction = function (action, channel, deck, pressed) {
     case "vizFullscreen": toggle(viz, "fullscreen"); break;
     case "library": toggle("[Skin]", "show_library"); break;
     case "libraryMax": toggle("[Skin]", "show_maximized_library"); break;
-    case "padHome": engine.setValue(channel, "pad_mode", 0); break;
+    case "padHome": DDJ.setPadMode(channel, 0); break;
     }
+};
+
+// Pad modes as stored in the deck's pad_mode control (custom build).
+DDJ.modeNumbers = {hotcue: 0, move: 1, beatloop: 2, roll: 3, padfx: 4, sampler: 5};
+
+// The pad modes in the settings' order, as pad_mode numbers.
+DDJ.padModeNumbers = function () {
+    return DDJ.padModes.map(function (name) {
+        return DDJ.modeNumbers[name];
+    });
+};
+
+// The one place a deck's pad mode changes (MOVE/HOT CUE, "pads back to hot cues" on any button):
+// pad_mode for the pads, and pad_page = the mode's place in the settings' order, which the HID
+// lights mapping shows: 1st HOT CUE lit, 2nd MOVE lit, 3rd HOT CUE blinking, 4th MOVE blinking,
+// 5th both lit, 6th both blinking.
+DDJ.setPadMode = function (channel, mode) {
+    const page = DDJ.padModeNumbers().indexOf(mode);
+    engine.setValue(channel, "pad_page", page < 0 ? 0 : page);
+    engine.setValue(channel, "pad_mode", mode);
 };
 
 // The beat fraction names the settings use, smallest first.
@@ -393,7 +413,6 @@ DDJ.Deck = function (deckNumber, midiChannel) {
     //   0 = hot cues, 1 = move panel, 2 = beat loop, 3 = roll, 4 = Pad FX, 5 = sampler.
     //   Move panel: pad 1 / 2 = SIZE smaller / bigger (the beat jump size), pad 3 / 4 = BWD / FWD,
     //   MODE (the DELETE button) = what BWD / FWD move: beat jump, loop, loop in, loop out.
-    const modeNumbers = {hotcue: 0, move: 1, beatloop: 2, roll: 3, padfx: 4, sampler: 5};
     const padMode = function () {
         return engine.getValue(channel, "pad_mode");
     };
@@ -401,12 +420,13 @@ DDJ.Deck = function (deckNumber, midiChannel) {
         if (value === 0) {
             return;
         }
-        const modes = DDJ.padModes.map(function (name) {
-            return modeNumbers[name];
-        });
+        const modes = DDJ.padModeNumbers();
         const index = modes.indexOf(padMode());
-        engine.setValue(channel, "pad_mode", modes[(index + 1) % modes.length]);
+        DDJ.setPadMode(channel, modes[(index + 1) % modes.length]);
     };
+    // The lights mapping shows the mode's place in the settings' order (pad_page); set it for the
+    // mode the deck is in now (e.g. after reloading the mapping).
+    DDJ.setPadMode(channel, padMode());
     const movePanel = function () {
         return padMode() === 1;
     };

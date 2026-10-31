@@ -33,7 +33,7 @@ Contents:
 | `src/controllers/controlpickermenu.cpp` | Adds a **Visualizer** section to the controller Learning Wizard, so any controller can be mapped to it without editing files. |
 | `res/skins/LateNight/*`, `src/skin/legacy/*`, `src/waveform/renderers/allshader/waveformrenderbackground.*` | The VISUALIZER button in the LateNight skin's top bar, the panels, and the picture behind the waveforms. |
 | `res/controllers/Pioneer_DDJ-T1.midi.xml`, `Pioneer_DDJ-T1.js` | Mapping for the Pioneer DDJ-T1 (buttons, knobs, faders, jogs). See [section 6](#6-pioneer-ddj-t1-setup). |
-| `src/mixer/deck.*` | Two deck controls a controller's MIDI and HID mappings can share, since they run as separate scripts: `pad_mode` (0 = hot cues, 1 = move panel, 2 = beat loop, 3 = roll, 4 = Pad FX, 5 = sampler) and `move_mode` (0 = beat jump, 1 = loop, 2 = loop in, 3 = loop out). The DDJ-T1 uses them for its pads and their lights. |
+| `src/mixer/deck.*` | Two deck controls a controller's MIDI and HID mappings can share, since they run as separate scripts: `pad_mode` (0 = hot cues, 1 = move panel, 2 = beat loop, 3 = roll, 4 = Pad FX, 5 = sampler) `move_mode` (0 = beat jump, 1 = loop, 2 = loop in, 3 = loop out) and `pad_page` (the mode's position in the mapping's own order, for the lights). The DDJ-T1 uses them for its pads and their lights. |
 | `src/visualizer/visualizerevents.h`, `src/controllers/controller.cpp`, `src/controllers/midi/midicontroller.cpp` | The events the visualizer can react to (filter or effect on, hot cue, loop, play, sync, any controller message) and the counter controllers feed. |
 | `src/effects/effectslot.*` | `load_builtin` on every effect slot: loads a built-in effect by number (1 Tremolo, 2 Echo, 3 Flanger, 4 Phaser, 5 Bitcrusher, 6 Reverb, 7 Filter, 8 White noise), so a mapping can pick an effect by name. Used for the DDJ-T1's Pad FX. |
 | `src/effects/backends/builtin/tremoloeffect.cpp` | Tremolo goes up to 16 per beat (1/16 beat), for the TRANS pad FX. |
@@ -236,8 +236,9 @@ The deck buttons follow the DDJ-T1 manual:
   do both (setting). Press the knob: the big library on / off. LOAD A-D load the selected track.
 
 **Pads.** MOVE / HOT CUE steps through the pad modes picked in the settings (default: hot cues, move
-panel, Pad FX, roll, beat loop, sampler); SHIFT + MOVE / HOT CUE goes back to hot cues. The HOT CUE
-light shows hot cues, MOVE the move panel, both together the other modes. Pads 1-4, and with SHIFT
+panel, Pad FX, roll, beat loop, sampler); SHIFT + MOVE / HOT CUE goes back to hot cues. The lights show
+which mode in that order is on: 1st HOT CUE, 2nd MOVE, 3rd HOT CUE blinking, 4th MOVE blinking, 5th
+both, 6th both blinking. They follow the mode whichever button changes it. Pads 1-4, and with SHIFT
 5-8:
 
 | Mode | Pads |
