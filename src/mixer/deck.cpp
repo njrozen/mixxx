@@ -19,7 +19,8 @@ Deck::Deck(PlayerManager* pParent,
                   /*defaultHeadphones*/ false,
                   /*primaryDeck*/ true),
           m_pPadMode(std::make_unique<ControlObject>(ConfigKey(getGroup(), QStringLiteral("pad_mode")))),
-          m_pMoveMode(std::make_unique<ControlObject>(ConfigKey(getGroup(), QStringLiteral("move_mode")))) {
+          m_pMoveMode(std::make_unique<ControlObject>(ConfigKey(getGroup(), QStringLiteral("move_mode")))),
+          m_pPadPage(std::make_unique<ControlObject>(ConfigKey(getGroup(), QStringLiteral("pad_page")))) {
 }
 
 Deck::~Deck() = default;
