@@ -6,10 +6,12 @@
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QGroupBox>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QScreen>
 #include <QSlider>
 #include <QSpinBox>
 #include <QVBoxLayout>
@@ -69,6 +71,14 @@ DlgPrefVisualizer::DlgPrefVisualizer(QWidget* pParent, UserSettingsPointer pConf
     pWhere->addRow(QString(), m_pShowPresetName);
     m_pAlsoWindow = new QCheckBox(tr("Also open its own window (e.g. fullscreen on a projector or second screen)"));
     pWhere->addRow(QString(), m_pAlsoWindow);
+    m_pOutputScreen = new QComboBox();
+    m_pOutputScreen->setToolTip(tr("A screen that shows only the visualizer, fullscreen: a projector, TV or "
+                                   "second monitor on HDMI. Mixxx itself stays on your own screen with the "
+                                   "waveforms and the library. It starts by itself when that screen is "
+                                   "connected and the visualizer is on."));
+    pWhere->addRow(tr("Video output (visualizer only)"), m_pOutputScreen);
+    m_pOutputShowPresetName = new QCheckBox(tr("Show the preset name on the video output too"));
+    pWhere->addRow(QString(), m_pOutputShowPresetName);
     m_pEmbedHeight = new QSpinBox();
     m_pEmbedHeight->setRange(30, 600);
     m_pEmbedHeight->setSingleStep(10);
@@ -213,6 +223,11 @@ DlgPrefVisualizer::DlgPrefVisualizer(QWidget* pParent, UserSettingsPointer pConf
     m_pRenderScale->setToolTip(tr("The picture is drawn at this share of the screen's pixels, then scaled up. "
                                   "Lower it if Mixxx stutters with the visualizer on."));
     pLook->addRow(tr("Resolution"), m_pRenderScale);
+    m_pAutoResolution = new QCheckBox(tr("Lower it automatically when a preset is too heavy to stay smooth"));
+    m_pAutoResolution->setToolTip(tr("Some presets are far heavier on the graphics card than others. "
+                                     "With this on, the picture gets a little softer for those instead of stuttering, "
+                                     "and sharp again when there is room."));
+    pLook->addRow(QString(), m_pAutoResolution);
     pPage->addWidget(pLookBox);
 
     // ---- Mixer controls changing the picture ----
@@ -381,6 +396,29 @@ void DlgPrefVisualizer::showSettings(const VisualizerSettings& s, double reactiv
         emit m_aspectStrengths[aspect]->valueChanged(m_aspectStrengths[aspect]->value());
     }
     m_pAlsoWindow->setChecked(s.alsoWindow);
+    // The screens connected right now, plus the saved one if it is unplugged.
+    m_pOutputScreen->clear();
+    m_pOutputScreen->addItem(tr("Off"), QString());
+    m_pOutputScreen->addItem(tr("Any other screen (the one Mixxx is not on)"), QStringLiteral("*"));
+    const QList<QScreen*> screens = QGuiApplication::screens();
+    for (int i = 0; i < screens.size(); ++i) {
+        const QScreen* pScreen = screens[i];
+        const QSize pixels = pScreen->size() * pScreen->devicePixelRatio();
+        QString label = tr("Screen %1: %2 (%3 x %4)")
+                                .arg(i + 1)
+                                .arg(QString(pScreen->manufacturer() + QLatin1Char(' ') + pScreen->model()).trimmed())
+                                .arg(pixels.width())
+                                .arg(pixels.height());
+        if (pScreen == QGuiApplication::primaryScreen()) {
+            label += tr(" - main screen");
+        }
+        m_pOutputScreen->addItem(label, pScreen->name());
+    }
+    if (m_pOutputScreen->findData(s.outputScreen) < 0) {
+        m_pOutputScreen->addItem(tr("%1 (not connected)").arg(s.outputScreen), s.outputScreen);
+    }
+    m_pOutputScreen->setCurrentIndex(m_pOutputScreen->findData(s.outputScreen));
+    m_pOutputShowPresetName->setChecked(s.outputShowPresetName);
     m_pEmbedHeight->setValue(s.embedHeightPerDeck);
     m_pBackgroundBrightness->setValue(qRound(s.backgroundBrightness * 100));
     m_pAutoChange->setChecked(s.autoChange);
@@ -420,6 +458,7 @@ void DlgPrefVisualizer::showSettings(const VisualizerSettings& s, double reactiv
     m_pQuality->setCurrentIndex(s.meshQuality);
     const int scaleIndex = m_pRenderScale->findData(s.renderScale);
     m_pRenderScale->setCurrentIndex(scaleIndex >= 0 ? scaleIndex : 0);
+    m_pAutoResolution->setChecked(s.autoResolution);
     m_pOnTrackLoad->setChecked(s.changeOnTrackLoad);
     m_pOnVolumeMax->setChecked(s.changeOnVolumeMax);
     m_pOnEqLow->setChecked(s.changeOnEqLow);
@@ -460,6 +499,8 @@ void DlgPrefVisualizer::slotApply() {
     s.shuffle = m_pShuffle->isChecked();
     s.autoChange = m_pAutoChange->isChecked();
     s.alsoWindow = m_pAlsoWindow->isChecked();
+    s.outputScreen = m_pOutputScreen->currentData().toString();
+    s.outputShowPresetName = m_pOutputShowPresetName->isChecked();
     s.defaultPlacement = m_pPlacementBox->currentData().toInt();
     s.showPresetName = m_pShowPresetName->isChecked();
     for (int aspect = 1; aspect < kVisualizerPictureAspectCount; ++aspect) {
@@ -492,6 +533,7 @@ void DlgPrefVisualizer::slotApply() {
     s.fps = m_pFps->currentData().toInt();
     s.meshQuality = m_pQuality->currentIndex();
     s.renderScale = m_pRenderScale->currentData().toInt();
+    s.autoResolution = m_pAutoResolution->isChecked();
     s.changeOnTrackLoad = m_pOnTrackLoad->isChecked();
     s.changeOnVolumeMax = m_pOnVolumeMax->isChecked();
     s.changeOnEqLow = m_pOnEqLow->isChecked();

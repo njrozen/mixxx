@@ -1347,6 +1347,7 @@ add_library(
   src/visualizer/visualizeraudiotap.cpp
   src/visualizer/visualizerglew.cpp
   src/visualizer/visualizermanager.cpp
+  src/visualizer/visualizeroutput.cpp
   src/visualizer/visualizerrenderer.cpp
   src/visualizer/visualizersettings.cpp
   src/visualizer/visualizertexturedrawer.cpp

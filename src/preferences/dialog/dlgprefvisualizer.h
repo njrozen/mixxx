@@ -37,6 +37,8 @@ class DlgPrefVisualizer : public DlgPreferencePage {
 
     QComboBox* m_pPlacementBox;
     QCheckBox* m_pAlsoWindow;
+    QComboBox* m_pOutputScreen;
+    QCheckBox* m_pOutputShowPresetName;
     class QSpinBox* m_pEmbedHeight;
     QSlider* m_pBackgroundBrightness;
     QCheckBox* m_pAutoChange;
@@ -63,6 +65,7 @@ class DlgPrefVisualizer : public DlgPreferencePage {
     QComboBox* m_pArtBands;
     QCheckBox* m_pArtSmoothBlend;
     QComboBox* m_pRenderScale;
+    QCheckBox* m_pAutoResolution;
     std::array<QComboBox*, kVisualizerEventCount> m_eventReactions{};
     std::array<QSlider*, albumart::kParamCount> m_artParams{};
 
