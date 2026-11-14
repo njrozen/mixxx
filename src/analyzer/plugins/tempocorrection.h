@@ -12,18 +12,22 @@ namespace mixxx {
 /// of the real tempo. The same grid read the other way turns a slow shuffle
 /// into a tempo that is half again too fast.
 ///
+/// Music at 180 BPM and more with a kick on every beat (hardcore, gabber) is
+/// tracked at half its tempo for the same reason.
+///
 /// This looks at the onset detection function itself, without any preferred
 /// tempo, and compares how well it repeats at the tracked beat period and at
-/// 2/3 and 3/2 of it.
+/// 2/3, 3/2 and half of it.
 class TempoCorrection {
   public:
     struct Result {
-        double factor = 1.0; // multiply the tracked tempo by this (1, 1.5 or 2/3)
+        double factor = 1.0; // multiply the tracked tempo by this (1, 1.5, 2 or 2/3)
         // How strongly the onsets repeat at the tracked beat, at the beat of
         // 1.5 x the tempo and at the beat of 2/3 x the tempo.
         double tracked = 0.0;
         double faster = 0.0;
         double slower = 0.0;
+        double doubled = 0.0; // ... and at the beat of 2 x the tempo
     };
 
     /// `df`: onset detection function, one value per step.
@@ -38,6 +42,7 @@ class TempoCorrection {
         result.tracked = acf.bestComb(period);
         result.faster = acf.bestComb(period / 1.5);
         result.slower = acf.bestComb(period * 1.5);
+        result.doubled = acf.bestComb(period / 2.0);
         if (result.tracked <= 0.0) {
             return result;
         }
@@ -45,8 +50,15 @@ class TempoCorrection {
         // 80 test tracks, wrongly tracked ones scored 1.05 to 1.17 times the tracked beat
         // here and correctly tracked ones at most 0.78 times.)
         // Slower: only when it is far better, since half and whole notes always repeat well.
-        if (bpm * 1.5 <= kMaxBpm && result.faster >= kFasterAtLeast * result.tracked &&
-                result.faster >= result.slower) {
+        // Double: a slow tracked tempo whose half beats repeat about as well as its beats,
+        // which is a kick on each of them. (Of 48 slow-tracked test tracks, those really at
+        // twice the tempo scored 0.97 to 1.14 times the tracked beat, slow ones at most 0.91.)
+        const bool faster = bpm * 1.5 <= kMaxBpm && result.faster >= kFasterAtLeast * result.tracked &&
+                result.faster >= result.slower;
+        const bool doubled = bpm < kDoubleBelowBpm && result.doubled >= kDoubledAtLeast * result.tracked;
+        if (doubled && (!faster || result.doubled >= result.faster)) {
+            result.factor = 2.0;
+        } else if (faster) {
             result.factor = 1.5;
         } else if (bpm / 1.5 >= kMinBpm && result.slower > kSlowerAtLeast * result.tracked) {
             result.factor = 1.0 / 1.5;
@@ -58,6 +70,8 @@ class TempoCorrection {
     static constexpr int kCombTeeth = 4; // repeats checked: after 1, 2, 3 and 4 beats
     static constexpr double kFasterAtLeast = 1.0;
     static constexpr double kSlowerAtLeast = 1.25;
+    static constexpr double kDoubledAtLeast = 0.95;
+    static constexpr double kDoubleBelowBpm = 107.5; // up to 215 BPM after doubling
     static constexpr double kMaxBpm = 200.0;
     static constexpr double kMinBpm = 60.0;
 
