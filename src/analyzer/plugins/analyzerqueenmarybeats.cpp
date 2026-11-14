@@ -101,7 +101,7 @@ bool AnalyzerQueenMaryBeats::finalize() {
     tt.calculateBeatPeriod(df, beatPeriod);
 
     // Custom build: the tracker leans towards 120 BPM and reads music at about 170 BPM
-    // as 113 (two thirds). Check the tracked tempo against the onsets themselves and,
+    // as 113 (two thirds), and 180 BPM and more as half of that. Check the tracked tempo against the onsets themselves and,
     // if the faster or slower reading fits better, track again around that tempo.
     std::vector<double> periods;
     periods.reserve(beatPeriod.size());
@@ -119,7 +119,10 @@ bool AnalyzerQueenMaryBeats::finalize() {
             const double trackedBpm = 60.0 / (period * kStepSecs);
             qDebug() << "AnalyzerQueenMaryBeats: tracked" << trackedBpm << "BPM, but the onsets fit"
                      << trackedBpm * correction.factor << "BPM better (" << correction.tracked
-                     << "against" << (correction.factor > 1.0 ? correction.faster : correction.slower)
+                     << "against"
+                     << (correction.factor == 2.0 ? correction.doubled
+                                                  : correction.factor > 1.0 ? correction.faster
+                                                                            : correction.slower)
                      << "); tracking again at that tempo";
             std::fill(beatPeriod.begin(), beatPeriod.end(), 0);
             tt.calculateBeatPeriod(df, beatPeriod, trackedBpm * correction.factor, true);
