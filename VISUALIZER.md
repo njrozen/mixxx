@@ -23,7 +23,8 @@ Contents:
 | File(s) | What it is for |
 |---|---|
 | `src/visualizer/visualizermanager.*` | The heart of it: turns the visualizer on and off, picks presets, owns the `[Visualizer]` controls, watches the mixer (EQs, filters, effects, faders, tempo) and the loaded tracks. |
-| `src/visualizer/visualizerrenderer.*` | Runs projectM off screen and draws the mixer-driven picture effects (zoom, swirl, kaleidoscope, colour...) on top. One picture is shared by every place it is shown. |
+| `src/visualizer/visualizerrenderer.*` | Runs projectM off screen, on its own thread, and draws the mixer-driven picture effects (zoom, swirl, kaleidoscope, colour...) on top. One picture is shared by every place it is shown. |
+| `src/visualizer/visualizeroutput.*` | The video output: a native window covering one screen with only the picture. The render thread owns and draws it, so it does not depend on Mixxx's main thread (Windows; other systems have no video output yet). |
 | `src/visualizer/visualizeraudiotap.*` | Copies the main mix out of the audio engine for projectM to listen to (hooked into `src/engine/enginemixer.cpp`). |
 | `src/visualizer/visualizersettings.*`, `visualizerknobs.h`, `visualizerlook.h` | The preferences (stored in `mixxx.cfg` under `[Visualizer]`), the list of mixer controls that can drive the picture and what they can drive. |
 | `src/visualizer/visualizerwindow.*`, `visualizertexturedrawer.*`, `src/widget/wvisualizer.*` | The visualizer's own window and the panels in the skin. |
@@ -37,6 +38,7 @@ Contents:
 | `src/visualizer/visualizerevents.h`, `src/controllers/controller.cpp`, `src/controllers/midi/midicontroller.cpp` | The events the visualizer can react to (filter or effect on, hot cue, loop, play, sync, any controller message) and the counter controllers feed. |
 | `src/effects/effectslot.*` | `load_builtin` on every effect slot: loads a built-in effect by number (1 Tremolo, 2 Echo, 3 Flanger, 4 Phaser, 5 Bitcrusher, 6 Reverb, 7 Filter, 8 White noise), so a mapping can pick an effect by name. Used for the DDJ-T1's Pad FX. |
 | `src/effects/backends/builtin/tremoloeffect.cpp` | Tremolo goes up to 16 per beat (1/16 beat), for the TRANS pad FX. |
+| `src/analyzer/plugins/tempocorrection.h`, `analyzerqueenmarybeats.cpp` | BPM analysis: the beat tracker leans towards 120 BPM and read music at about 170 BPM as 113 (two thirds). The tracked tempo is now checked against the onsets themselves; if 1.5 x the tempo fits at least as well, the track is tracked again at that tempo. Tracks analysed before keep their old BPM until they are analysed again (select them in the library, right-click > Analyze > Reanalyze). `C:\mixxx-dev\tools\bpm-test` runs the same analysis on audio files from the command line. |
 | `res/controllers/Pioneer-DDJ-T1-HID-Lights.hid.xml`, `Pioneer-DDJ-T1-HID-Lights.js` | Drives the DDJ-T1's lights, which only listen on its HID interface. |
 | `tools/DDJ-T1-LightTest.ps1` | Stand-alone test for the DDJ-T1 lights (no Mixxx needed). |
 
@@ -77,10 +79,24 @@ The built program is `mixxx\build\x64-portable\mixxx.exe`.
   library's space and fills it. The big library (**BIG LIBRARY**, or the browse knob press on the
   DDJ-T1) still opens and closes as usual.
 
-**Performance:** the visualizer draws only as often as its frame rate setting asks for, not at all
-while no view shows it, and never makes Mixxx's main thread wait for the graphics card (the views
-wait on the GPU instead). **Preferences > Visualizer > Resolution** draws it at fewer pixels
-(75 / 50 / 35 %) and scales it up: lower it, and the Detail setting, if Mixxx stutters.
+**Video output (projector, TV or second monitor).** **Preferences > Visualizer > Video output
+(visualizer only)** picks a screen that shows nothing but the visualizer, fullscreen, while Mixxx
+with the waveforms and the library stays on your own screen. Pick a screen by name, or "Any other
+screen" to use whichever screen Mixxx is not on. It starts by itself when the visualizer is on and
+that screen is connected (also when the HDMI cable is plugged in later) and goes away when it is
+unplugged. It never takes the focus or the mouse, and can show the preset name or not. The view
+inside Mixxx keeps working next to it; with the view set to "In its own window" the video output
+takes that window's place. `[Visualizer],video_output` switches it off and on from a controller.
+
+**Performance:** projectM runs on its own thread, so drawing the picture does not hold up the
+waveforms, the library or a search, and the video output keeps its frame rate while Mixxx itself
+is busy (the views inside Mixxx's window are drawn by the main thread and follow it). It draws only
+as often as its frame rate setting asks for and not at all while nothing shows it.
+**Preferences > Visualizer > Resolution** draws it at fewer pixels (75 / 50 / 35 %) and scales it
+up; "Lower it automatically" does that by itself for presets that are too heavy for the graphics
+card and goes back to the sharp picture when there is room. Some presets are heavy on the
+processor instead: for those, lower the Detail setting. With debug logging on, the log has a line
+every 10 seconds with the frame rate, the picture size and the time per frame.
 
 ## 4. Controlling it from a controller
 
@@ -143,6 +159,7 @@ These work like any other Mixxx control. The easiest way to map them:
 | `next_view` | button | next view (own window, above / below / behind the waveforms, above the library); turns it on if it is off |
 | `placement` | value 0-4 | the current view (for scripts) |
 | `fullscreen` | button (toggle) | its own window fullscreen |
+| `video_output` | button (toggle) | the video output screen shows the picture (on by default; the screen is picked in the preferences) |
 | `next_preset`, `prev_preset`, `random_preset` | button | change preset (with album art: change style) |
 | `lock` | button (toggle) | keep the current preset; the timer and triggers are ignored |
 | `reactivity` | knob, 0-3 (1 = normal) | how strongly it reacts to the music |

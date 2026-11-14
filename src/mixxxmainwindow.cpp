@@ -1420,6 +1420,10 @@ void MixxxMainWindow::closeEvent(QCloseEvent *event) {
         event->ignore();
         return;
     }
+    // Its own window would keep Mixxx running after the main window is gone.
+    if (m_pVisualizerManager) {
+        m_pVisualizerManager->prepareForExit();
+    }
     QMainWindow::closeEvent(event);
 }
 

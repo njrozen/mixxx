@@ -27,6 +27,7 @@ class PlayerManager;
 class PollingControlProxy;
 class QWidget;
 class VisualizerRenderer;
+class QScreen;
 class VisualizerWindow;
 
 /// Owns the projectM visualizer and its [Visualizer] controls:
@@ -38,6 +39,7 @@ class VisualizerWindow;
 ///   next_view      button   switch to the next view (right-click on the skin button);
 ///                           turns the visualizer on (in the default view) when it is off
 ///   fullscreen     toggle   own window fullscreen
+///   video_output   toggle   the video output screen (preferences) shows the picture
 ///   next_preset    button   next preset (random when shuffle is on)
 ///   prev_preset    button   previous preset
 ///   random_preset  button   random preset
@@ -84,6 +86,9 @@ class VisualizerManager : public QObject {
     void unregisterView(QWidget* pView);
     /// Opens the separate window fullscreen, or leaves fullscreen.
     void toggleFullscreenWindow();
+    /// Called by the main window when Mixxx is closing: closes the separate window and
+    /// the video output, which would otherwise outlive the main window.
+    void prepareForExit();
     /// Called by the main window after (re)loading the skin.
     void onSkinLoaded();
 
@@ -131,6 +136,8 @@ class VisualizerManager : public QObject {
     void stopRenderer();
     void updateWindowAndPanels();
     void openWindow();
+    QScreen* outputScreen() const;
+    void updateOutput();
     void closeWindow();
     void connectDeck(int deckIndex);
 
@@ -170,6 +177,7 @@ class VisualizerManager : public QObject {
     std::unique_ptr<ControlObject> m_pPlacement;
     std::unique_ptr<ControlPushButton> m_pNextView;
     std::unique_ptr<ControlPushButton> m_pFullscreen;
+    std::unique_ptr<ControlPushButton> m_pVideoOutput;
     std::unique_ptr<ControlPushButton> m_pNext;
     std::unique_ptr<ControlPushButton> m_pPrevious;
     std::unique_ptr<ControlPushButton> m_pRandom;
@@ -190,6 +198,8 @@ class VisualizerManager : public QObject {
 
     std::unique_ptr<VisualizerRenderer> m_pRenderer;
     QPointer<VisualizerWindow> m_pWindow;
+    QRect m_outputRect; // screen area the video output covers (empty = off)
+    bool m_exiting;
     QList<QPointer<QWidget>> m_views;
     QList<QPointer<QWidget>> m_backgroundWaveforms;
     bool m_tickConnected;

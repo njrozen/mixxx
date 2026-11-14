@@ -51,6 +51,8 @@ VisualizerSettings VisualizerSettings::load(const UserSettingsPointer& pConfig) 
     s.shuffle = pConfig->getValue(key("Shuffle"), s.shuffle);
     s.autoChange = pConfig->getValue(key("AutoChange"), s.autoChange);
     s.alsoWindow = pConfig->getValue(key("AlsoWindow"), s.alsoWindow);
+    s.outputScreen = pConfig->getValue(key("OutputScreen"), s.outputScreen);
+    s.outputShowPresetName = pConfig->getValue(key("OutputShowPresetName"), s.outputShowPresetName);
     // Until a default view is saved, keep the view that was last used.
     const int lastView = qRound(pConfig->getValue(key("placement"), 0.0));
     s.defaultPlacement = qBound(0, pConfig->getValue(key("DefaultPlacement"), lastView), 4);
@@ -81,6 +83,7 @@ VisualizerSettings VisualizerSettings::load(const UserSettingsPointer& pConfig) 
     s.artCycleStyles = pConfig->getValue(key("ArtCycleStyles"), s.artCycleStyles);
     s.artSmoothBlend = pConfig->getValue(key("ArtSmoothBlend"), s.artSmoothBlend);
     s.renderScale = qBound(25, pConfig->getValue(key("RenderScale"), s.renderScale), 100);
+    s.autoResolution = pConfig->getValue(key("AutoResolution"), s.autoResolution);
     for (int event = 0; event < kVisualizerEventCount; ++event) {
         const ConfigKey eventKey(kGroup,
                 QStringLiteral("EventReaction_") + QString::fromLatin1(visualizerEventInfo(event).configId));
@@ -123,6 +126,8 @@ void VisualizerSettings::save(const UserSettingsPointer& pConfig) const {
     pConfig->setValue(key("Shuffle"), shuffle);
     pConfig->setValue(key("AutoChange"), autoChange);
     pConfig->setValue(key("AlsoWindow"), alsoWindow);
+    pConfig->setValue(key("OutputScreen"), outputScreen);
+    pConfig->setValue(key("OutputShowPresetName"), outputShowPresetName);
     pConfig->setValue(key("DefaultPlacement"), defaultPlacement);
     pConfig->setValue(key("ShowPresetName"), showPresetName);
     for (int aspect = 1; aspect < kVisualizerPictureAspectCount; ++aspect) {
@@ -148,6 +153,7 @@ void VisualizerSettings::save(const UserSettingsPointer& pConfig) const {
     pConfig->setValue(key("ArtCycleStyles"), artCycleStyles);
     pConfig->setValue(key("ArtSmoothBlend"), artSmoothBlend);
     pConfig->setValue(key("RenderScale"), renderScale);
+    pConfig->setValue(key("AutoResolution"), autoResolution);
     for (int event = 0; event < kVisualizerEventCount; ++event) {
         pConfig->setValue(ConfigKey(kGroup,
                                   QStringLiteral("EventReaction_") +

@@ -89,7 +89,7 @@ void VisualizerTextureDrawer::draw(unsigned int texture, const QRectF& source, f
     m_pShader->setAttributeArray(texcoordLocation, GL_FLOAT, texcoords.data(), 2);
 
     // Wait on the GPU (not here) until the renderer's context has finished the picture.
-    if (void* pFence = VisualizerRenderer::pictureFence()) {
+    if (void* pFence = VisualizerRenderer::fenceFor(texture)) {
         QOpenGLContext* pContext = QOpenGLContext::currentContext();
         if (pContext && (pContext->format().version() >= qMakePair(3, 2) || pContext->isOpenGLES())) {
             pContext->extraFunctions()->glWaitSync(static_cast<GLsync>(pFence), 0, GL_TIMEOUT_IGNORED);

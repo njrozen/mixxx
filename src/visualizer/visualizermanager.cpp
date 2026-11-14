@@ -1,5 +1,6 @@
 #include "visualizer/visualizermanager.h"
 
+#include <QApplication>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -27,7 +28,9 @@
 #include "track/track.h"
 #include "util/math.h"
 #include "moc_visualizermanager.cpp"
+#include "visualizer/visualizeroutput.h"
 #include "visualizer/visualizerrenderer.h"
+#include "visualizer/visualizertexturedrawer.h"
 #include "visualizer/visualizerwindow.h"
 #include "waveform/waveformwidgetfactory.h"
 
@@ -80,6 +83,7 @@ VisualizerManager::VisualizerManager(UserSettingsPointer pConfig,
           m_settings(VisualizerSettings::load(pConfig)),
           m_pShowWaveforms(nullptr),
           m_pShowLibrary(nullptr),
+          m_exiting(false),
           m_tickConnected(false),
           m_position(-1),
           m_showingArt(false),
@@ -97,6 +101,8 @@ VisualizerManager::VisualizerManager(UserSettingsPointer pConfig,
     m_pFullscreen->setButtonMode(ControlPushButton::TOGGLE);
     m_pNext = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "next_preset"));
     m_pPrevious = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "prev_preset"));
+    m_pVideoOutput = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "video_output"), true, 1.0);
+    m_pVideoOutput->setButtonMode(ControlPushButton::TOGGLE);
     m_pRandom = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "random_preset"));
     m_pLock = std::make_unique<ControlPushButton>(ConfigKey(kGroup, "lock"), true);
     m_pLock->setButtonMode(ControlPushButton::TOGGLE);
@@ -126,6 +132,13 @@ VisualizerManager::VisualizerManager(UserSettingsPointer pConfig,
     connect(m_pEnabled.get(), &ControlObject::valueChanged, this, &VisualizerManager::slotEnabledChanged);
     connect(m_pPlacement.get(), &ControlObject::valueChanged, this, &VisualizerManager::slotPlacementChanged);
     connect(m_pFullscreen.get(), &ControlObject::valueChanged, this, &VisualizerManager::slotFullscreenChanged);
+    connect(m_pVideoOutput.get(), &ControlObject::valueChanged, this, [this](double) { updateWindowAndPanels(); });
+    // A projector or screen plugged in or pulled out: move the video output there or close it.
+    auto screensChanged = [this]() {
+        QTimer::singleShot(1000, this, [this]() { updateWindowAndPanels(); });
+    };
+    connect(qGuiApp, &QGuiApplication::screenAdded, this, screensChanged);
+    connect(qGuiApp, &QGuiApplication::screenRemoved, this, screensChanged);
     connect(m_pLock.get(), &ControlObject::valueChanged, this, &VisualizerManager::slotLockChanged);
     connect(m_pReactivity.get(), &ControlObject::valueChanged, this, &VisualizerManager::slotReactivityChanged);
     connect(m_pNextView.get(), &ControlObject::valueChanged, this, [this](double v) {
@@ -334,7 +347,7 @@ void VisualizerManager::stopRenderer() {
 }
 
 void VisualizerManager::updateWindowAndPanels() {
-    const bool on = m_pRenderer && m_pRenderer->isRunning();
+    const bool on = m_pRenderer && m_pRenderer->isRunning() && !m_exiting;
     const VisualizerPlacement where = placement();
     // With the library hidden, a panel view moves into the library's space and
     // grows to fill it (WVisualizer), instead of a thin strip.
@@ -348,12 +361,20 @@ void VisualizerManager::updateWindowAndPanels() {
     // The skin hides the whole waveform area only when neither the waveforms nor a panel in it is shown.
     const bool waveforms = !m_pShowWaveforms || !m_pShowWaveforms->valid() || m_pShowWaveforms->toBool();
     m_pShowWaveformArea->forceSet(waveforms || m_pShowAbove->toBool() || m_pShowBelow->toBool() ? 1.0 : 0.0);
-    const bool wantWindow = on && (where == VisualizerPlacement::Window || m_settings.alsoWindow);
+    // The video output screen shows only the picture; it takes the place of the separate window.
+    updateOutput();
+    const bool wantWindow = on && m_outputRect.isEmpty() &&
+            (where == VisualizerPlacement::Window || m_settings.alsoWindow);
     if (wantWindow) {
         openWindow();
     } else {
         closeWindow();
     }
+}
+
+void VisualizerManager::prepareForExit() {
+    m_exiting = true;
+    updateWindowAndPanels();
 }
 
 void VisualizerManager::onSkinLoaded() {
@@ -382,7 +403,8 @@ bool VisualizerManager::libraryHidden() const {
 }
 
 void VisualizerManager::slotTick() {
-    if (!m_pRenderer) {
+    // Nothing is drawn any more once Mixxx is closing and its views are being taken apart.
+    if (!m_pRenderer || m_exiting) {
         return;
     }
     updateArt();
@@ -394,11 +416,11 @@ void VisualizerManager::slotTick() {
     m_pRenderer->setLook(computeLook());
     m_pRenderer->setSize(wantedRenderSize());
     updateArtBlend();
-    m_pRenderer->renderFrame();
+    m_pRenderer->requestFrame();
 }
 
 bool VisualizerManager::anyViewVisible() const {
-    if (m_pWindow && m_pWindow->isVisible()) {
+    if (!m_outputRect.isEmpty() || (m_pWindow && m_pWindow->isVisible())) {
         return true;
     }
     for (const QPointer<QWidget>& pView : m_views) {
@@ -451,6 +473,7 @@ QSize VisualizerManager::wantedRenderSize() const {
     if (m_pWindow && m_pWindow->isVisible()) {
         grow(m_pWindow->size(), m_pWindow->devicePixelRatio());
     }
+    grow(m_outputRect.size(), 1.0);
     for (const QPointer<QWidget>& pView : m_views) {
         if (pView && pView->isVisible()) {
             grow(pView->size(), pView->devicePixelRatioF());
@@ -526,6 +549,53 @@ bool VisualizerManager::waveformBackgroundLabel(QWidget* pWaveform,
 }
 
 // ---- Separate window ----
+
+QScreen* VisualizerManager::outputScreen() const {
+    const QString wanted = m_settings.outputScreen;
+    if (wanted.isEmpty() || !m_pVideoOutput->toBool()) {
+        return nullptr;
+    }
+    const QList<QScreen*> screens = QGuiApplication::screens();
+    if (wanted == QStringLiteral("*")) {
+        // Any screen other than the one Mixxx itself is on.
+        QScreen* pOwnScreen = QGuiApplication::primaryScreen();
+        const QWidgetList topLevels = QApplication::topLevelWidgets();
+        for (QWidget* pWidget : topLevels) {
+            if (pWidget->inherits("MixxxMainWindow") && pWidget->screen()) {
+                pOwnScreen = pWidget->screen();
+                break;
+            }
+        }
+        for (QScreen* pScreen : screens) {
+            if (pScreen != pOwnScreen) {
+                return pScreen;
+            }
+        }
+        return nullptr;
+    }
+    for (QScreen* pScreen : screens) {
+        if (pScreen->name() == wanted) {
+            return pScreen;
+        }
+    }
+    return nullptr;
+}
+
+void VisualizerManager::updateOutput() {
+    QRect rect;
+    QScreen* pScreen = m_pRenderer && m_pRenderer->isRunning() && !m_exiting && VisualizerOutput::isSupported()
+            ? outputScreen()
+            : nullptr;
+    if (pScreen) {
+        // In the desktop's physical pixels: the position is not scaled, the size is.
+        const QRect geometry = pScreen->geometry();
+        rect = QRect(geometry.topLeft(), geometry.size() * pScreen->devicePixelRatio());
+    }
+    m_outputRect = rect;
+    if (m_pRenderer) {
+        m_pRenderer->setOutput(rect, m_settings.outputShowPresetName);
+    }
+}
 
 void VisualizerManager::openWindow() {
     if (m_pWindow || !m_pRenderer) {

@@ -67,6 +67,10 @@ struct VisualizerSettings {
     int defaultPlacement = 0;      // VisualizerPlacement used when the visualizer is turned on
     bool showPresetName = true;    // preset name in the top-right corner when it changes
     bool alsoWindow = false;       // embedded placements: also open the separate window
+    // Video output: a screen that shows only the picture, fullscreen (projector, HDMI).
+    // Empty = off, "*" = any screen other than the one Mixxx is on, else the screen's name.
+    QString outputScreen;
+    bool outputShowPresetName = false;
     int embedHeightPerDeck = 90;   // panel height per playing deck (min. 2 decks)
     double backgroundBrightness = 0.5; // behind the waveforms, keep them readable
 
@@ -81,6 +85,8 @@ struct VisualizerSettings {
     int fps = 60;
     int meshQuality = 1; // index into kMeshSizes
     int renderScale = 100; // % of the view's pixels the picture is rendered at
+    // Lower the resolution further by itself while a preset cannot hold the frame rate.
+    bool autoResolution = true;
 
     // Switching triggers
     bool changeOnTrackLoad = true;
