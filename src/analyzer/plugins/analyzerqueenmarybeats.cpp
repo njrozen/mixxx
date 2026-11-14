@@ -5,7 +5,10 @@
 // definitions interfere with qm-dsp's headers.
 #include "analyzer/plugins/analyzerqueenmarybeats.h"
 
+#include <algorithm>
+
 #include "analyzer/constants.h"
+#include "analyzer/plugins/tempocorrection.h"
 
 namespace mixxx {
 namespace {
@@ -98,6 +101,33 @@ bool AnalyzerQueenMaryBeats::finalize() {
 
     TempoTrackV2 tt(m_sampleRate, m_stepSizeFrames);
     tt.calculateBeatPeriod(df, beatPeriod, tempi);
+
+    // Custom build: the tracker leans towards 120 BPM and reads music at about 170 BPM
+    // as 113 (two thirds). Check the tracked tempo against the onsets themselves and,
+    // if the faster or slower reading fits better, track again around that tempo.
+    std::vector<double> periods;
+    periods.reserve(beatPeriod.size());
+    for (double period : beatPeriod) {
+        if (period > 0.0) {
+            periods.push_back(period);
+        }
+    }
+    if (!periods.empty()) {
+        const auto middle = periods.begin() + periods.size() / 2;
+        std::nth_element(periods.begin(), middle, periods.end());
+        const double period = *middle;
+        const TempoCorrection::Result correction = TempoCorrection::analyze(df, period, kStepSecs);
+        if (correction.factor != 1.0) {
+            const double trackedBpm = 60.0 / (period * kStepSecs);
+            qDebug() << "AnalyzerQueenMaryBeats: tracked" << trackedBpm << "BPM, but the onsets fit"
+                     << trackedBpm * correction.factor << "BPM better (" << correction.tracked
+                     << "against" << (correction.factor > 1.0 ? correction.faster : correction.slower)
+                     << "); tracking again at that tempo";
+            std::fill(beatPeriod.begin(), beatPeriod.end(), 0.0);
+            tempi.clear();
+            tt.calculateBeatPeriod(df, beatPeriod, tempi, trackedBpm * correction.factor, true);
+        }
+    }
 
     std::vector<double> beats;
     tt.calculateBeats(df, beatPeriod, beats);
