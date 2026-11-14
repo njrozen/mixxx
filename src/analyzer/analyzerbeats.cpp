@@ -13,6 +13,13 @@
 #include "track/beatfactory.h"
 #include "track/track.h"
 
+namespace {
+
+// In the beats sub-version of grids analyzed with the tempo correction.
+const char* const kTempoCorrectionKey = "tempo_correction";
+
+} // namespace
+
 // static
 QList<mixxx::AnalyzerPluginInfo> AnalyzerBeats::availablePlugins() {
     QList<mixxx::AnalyzerPluginInfo> plugins;
@@ -185,6 +192,14 @@ bool AnalyzerBeats::shouldAnalyze(TrackPointer pTrack) const {
         // sane, re-analyzing will do nothing.
         return false;
     }
+    // Custom build: a grid from before the tempo correction may show two thirds or half
+    // of the real tempo (113 for 170 BPM, 90 for 180 BPM). Analyze those once more,
+    // whatever the preference says; lock the BPM of a track to keep its grid.
+    if (pluginID == mixxx::AnalyzerQueenMaryBeats::pluginInfo().id() &&
+            !subVersion.contains(QLatin1String(kTempoCorrectionKey))) {
+        qDebug() << "Re-analyzing track whose BPM was computed without the tempo correction.";
+        return true;
+    }
     // Beat grid exists but version and settings differ
     if (!m_bPreferencesReanalyzeOldBpm) {
         qDebug() << "Beat calculation skips analyzing because the track has"
@@ -291,6 +306,10 @@ QHash<QString, QString> AnalyzerBeats::getExtraVersionInfo(
     extraVersionInfo["vamp_plugin_id"] = pluginId;
     if (bPreferencesFastAnalysis) {
         extraVersionInfo["fast_analysis"] = "1";
+    }
+    if (pluginId == mixxx::AnalyzerQueenMaryBeats::pluginInfo().id()) {
+        // Custom build: tempi tracked at 2/3 or half are corrected (TempoCorrection).
+        extraVersionInfo[kTempoCorrectionKey] = "1";
     }
     return extraVersionInfo;
 }
