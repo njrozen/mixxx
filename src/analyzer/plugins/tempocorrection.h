@@ -18,10 +18,14 @@ namespace mixxx {
 /// This looks at the onset detection function itself, without any preferred
 /// tempo, and compares how well it repeats at the tracked beat period and at
 /// 2/3, 3/2 and half of it.
+///
+/// The result always lies in the BPM range from the preferences (70 to 180 by
+/// default, as in RBXPORT and Rekordbox): a tempo outside it is halved or
+/// doubled into it, and no correction leads out of it.
 class TempoCorrection {
   public:
     struct Result {
-        double factor = 1.0; // multiply the tracked tempo by this (1, 1.5, 2 or 2/3)
+        double factor = 1.0; // multiply the tracked tempo by this (1, 1.5, 2/3 or those halved or doubled)
         // How strongly the onsets repeat at the tracked beat, at the beat of
         // 1.5 x the tempo and at the beat of 2/3 x the tempo.
         double tracked = 0.0;
@@ -32,7 +36,12 @@ class TempoCorrection {
 
     /// `df`: onset detection function, one value per step.
     /// `period`: tracked beat period in steps. `stepSecs`: length of a step.
-    static Result analyze(const std::vector<double>& df, double period, double stepSecs) {
+    /// `minBpm`, `maxBpm`: the range the tempo has to end up in.
+    static Result analyze(const std::vector<double>& df,
+            double period,
+            double stepSecs,
+            double minBpm,
+            double maxBpm) {
         Result result;
         if (period <= 0.0 || stepSecs <= 0.0 || df.size() < 16 * period) {
             return result;
@@ -53,15 +62,22 @@ class TempoCorrection {
         // Double: a slow tracked tempo whose half beats repeat about as well as its beats,
         // which is a kick on each of them. (Of 48 slow-tracked test tracks, those really at
         // twice the tempo scored 0.97 to 1.14 times the tracked beat, slow ones at most 0.91.)
-        const bool faster = bpm * 1.5 <= kMaxBpm && result.faster >= kFasterAtLeast * result.tracked &&
+        const bool faster = bpm * 1.5 <= maxBpm && result.faster >= kFasterAtLeast * result.tracked &&
                 result.faster >= result.slower;
-        const bool doubled = bpm < kDoubleBelowBpm && result.doubled >= kDoubledAtLeast * result.tracked;
+        const bool doubled = bpm * 2.0 <= maxBpm && result.doubled >= kDoubledAtLeast * result.tracked;
         if (doubled && (!faster || result.doubled >= result.faster)) {
             result.factor = 2.0;
         } else if (faster) {
             result.factor = 1.5;
-        } else if (bpm / 1.5 >= kMinBpm && result.slower > kSlowerAtLeast * result.tracked) {
+        } else if (bpm / 1.5 >= minBpm && result.slower > kSlowerAtLeast * result.tracked) {
             result.factor = 1.0 / 1.5;
+        }
+        // Into the range, by octaves.
+        while (bpm * result.factor > maxBpm && bpm * result.factor / 2.0 >= minBpm) {
+            result.factor /= 2.0;
+        }
+        while (bpm * result.factor < minBpm && bpm * result.factor * 2.0 <= maxBpm) {
+            result.factor *= 2.0;
         }
         return result;
     }
@@ -71,9 +87,6 @@ class TempoCorrection {
     static constexpr double kFasterAtLeast = 1.0;
     static constexpr double kSlowerAtLeast = 1.25;
     static constexpr double kDoubledAtLeast = 0.95;
-    static constexpr double kDoubleBelowBpm = 107.5; // up to 215 BPM after doubling
-    static constexpr double kMaxBpm = 200.0;
-    static constexpr double kMinBpm = 60.0;
 
     /// How much the detection function looks like itself some steps later.
     class Autocorrelation {

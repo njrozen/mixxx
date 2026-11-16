@@ -193,6 +193,8 @@ void drawWaveformPartLMH(
     const QColor lowColor = signalColors.getLowColor();
     const QColor midColor = signalColors.getMidColor();
     const QColor highColor = signalColors.getHighColor();
+    const float midScale = WaveformSignalColors::midScale();
+    const float highScale = WaveformSignalColors::highScale();
     int startVal = 0;
     if (start) {
         startVal = *start;
@@ -215,11 +217,11 @@ void drawWaveformPartLMH(
 
             pPainter->setPen(midColor);
             pPainter->drawLine(QPoint(x, 0),
-                    QPoint(x, pWaveform->getMid(i) + pWaveform->getMid(i + 1)));
+                    QPoint(x, qRound((pWaveform->getMid(i) + pWaveform->getMid(i + 1)) * midScale)));
 
             pPainter->setPen(highColor);
             pPainter->drawLine(QPoint(x, 0),
-                    QPoint(x, pWaveform->getHigh(i) + pWaveform->getHigh(i + 1)));
+                    QPoint(x, qRound((pWaveform->getHigh(i) + pWaveform->getHigh(i + 1)) * highScale)));
         }
     } else { // stereo
         for (int i = startVal, x = startVal / 2; i < end; i += 2, ++x) {
@@ -229,12 +231,12 @@ void drawWaveformPartLMH(
                     QPoint(x, pWaveform->getLow(i + 1)));
 
             pPainter->setPen(midColor);
-            pPainter->drawLine(QPoint(x, -pWaveform->getMid(i)),
-                    QPoint(x, pWaveform->getMid(i + 1)));
+            pPainter->drawLine(QPoint(x, -qRound(pWaveform->getMid(i) * midScale)),
+                    QPoint(x, qRound(pWaveform->getMid(i + 1) * midScale)));
 
             pPainter->setPen(highColor);
-            pPainter->drawLine(QPoint(x, -pWaveform->getHigh(i)),
-                    QPoint(x, pWaveform->getHigh(i + 1)));
+            pPainter->drawLine(QPoint(x, -qRound(pWaveform->getHigh(i) * highScale)),
+                    QPoint(x, qRound(pWaveform->getHigh(i + 1) * highScale)));
         }
     }
 

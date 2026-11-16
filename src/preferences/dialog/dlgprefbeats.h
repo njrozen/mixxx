@@ -11,6 +11,9 @@
 
 class QWidget;
 
+class QComboBox;
+class QSpinBox;
+
 class DlgPrefBeats : public DlgPreferencePage, public Ui::DlgBeatsDlg {
     Q_OBJECT
   public:
@@ -53,5 +56,9 @@ class DlgPrefBeats : public DlgPreferencePage, public Ui::DlgBeatsDlg {
     bool m_bFastAnalysisEnabled;
     bool m_bReanalyze;
     bool m_bReanalyzeImported;
+    // Custom build: analysis mode and BPM range, as in RBXPORT / Rekordbox.
+    QComboBox* m_pAnalysisMode;
+    QSpinBox* m_pBpmRangeMin;
+    QSpinBox* m_pBpmRangeMax;
     BeatDetectionSettings::StemStrategy m_stemStrategy;
 };

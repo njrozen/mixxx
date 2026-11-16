@@ -15,8 +15,13 @@
 
 namespace {
 
-// In the beats sub-version of grids analyzed with the tempo correction.
+// In the beats sub-version of grids analyzed with the tempo correction: the BPM
+// range they were brought into, e.g. tempo_correction=70-180.
 const char* const kTempoCorrectionKey = "tempo_correction";
+
+QString tempoCorrectionVersion(const BeatDetectionSettings& settings) {
+    return QStringLiteral("%1-%2").arg(settings.getBpmRangeMin()).arg(settings.getBpmRangeMax());
+}
 
 } // namespace
 
@@ -111,7 +116,8 @@ bool AnalyzerBeats::initialize(const AnalyzerTrack& track,
     DEBUG_ASSERT(!m_pPlugin);
     if (bShouldAnalyze) {
         if (m_pluginId == mixxx::AnalyzerQueenMaryBeats::pluginInfo().id()) {
-            m_pPlugin = std::make_unique<mixxx::AnalyzerQueenMaryBeats>();
+            m_pPlugin = std::make_unique<mixxx::AnalyzerQueenMaryBeats>(
+                    m_bpmSettings.getBpmRangeMin(), m_bpmSettings.getBpmRangeMax());
         } else if (m_pluginId == mixxx::AnalyzerSoundTouchBeats::pluginInfo().id()) {
             m_pPlugin = std::make_unique<mixxx::AnalyzerSoundTouchBeats>();
         } else {
@@ -182,6 +188,9 @@ bool AnalyzerBeats::shouldAnalyze(TrackPointer pTrack) const {
     QHash<QString, QString> extraVersionInfo = getExtraVersionInfo(
             pluginID,
             m_bPreferencesFastAnalysis);
+    if (extraVersionInfo.contains(kTempoCorrectionKey)) {
+        extraVersionInfo[kTempoCorrectionKey] = tempoCorrectionVersion(m_bpmSettings);
+    }
     QString newVersion = BeatFactory::getPreferredVersion(
             m_bPreferencesFixedTempo);
     QString newSubVersion = BeatFactory::getPreferredSubVersion(
@@ -193,11 +202,14 @@ bool AnalyzerBeats::shouldAnalyze(TrackPointer pTrack) const {
         return false;
     }
     // Custom build: a grid from before the tempo correction may show two thirds or half
-    // of the real tempo (113 for 170 BPM, 90 for 180 BPM). Analyze those once more,
-    // whatever the preference says; lock the BPM of a track to keep its grid.
+    // of the real tempo (113 for 170 BPM, 70 for 140 BPM), and one made for another BPM
+    // range may lie outside the range chosen now. Analyze those once more, whatever the
+    // preference says; lock the BPM of a track to keep its grid.
     if (pluginID == mixxx::AnalyzerQueenMaryBeats::pluginInfo().id() &&
-            !subVersion.contains(QLatin1String(kTempoCorrectionKey))) {
-        qDebug() << "Re-analyzing track whose BPM was computed without the tempo correction.";
+            !subVersion.contains(QLatin1String(kTempoCorrectionKey) + QLatin1Char('=') +
+                    tempoCorrectionVersion(m_bpmSettings))) {
+        qDebug() << "Re-analyzing track whose BPM was computed without the tempo correction"
+                 << "or for another BPM range.";
         return true;
     }
     // Beat grid exists but version and settings differ
@@ -277,6 +289,9 @@ void AnalyzerBeats::storeResults(TrackPointer pTrack) {
         QVector<mixxx::audio::FramePos> beats = m_pPlugin->getBeats();
         QHash<QString, QString> extraVersionInfo = getExtraVersionInfo(
                 m_pluginId, m_bPreferencesFastAnalysis);
+        if (extraVersionInfo.contains(kTempoCorrectionKey)) {
+            extraVersionInfo[kTempoCorrectionKey] = tempoCorrectionVersion(m_bpmSettings);
+        }
         pBeats = BeatFactory::makePreferredBeats(
                 beats,
                 extraVersionInfo,

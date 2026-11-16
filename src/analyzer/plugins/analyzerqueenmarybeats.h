@@ -23,7 +23,8 @@ class AnalyzerQueenMaryBeats : public AnalyzerBeatsPlugin {
                 true);
     }
 
-    AnalyzerQueenMaryBeats();
+    /// Detected tempi end up between `minBpm` and `maxBpm` (halved or doubled into it).
+    AnalyzerQueenMaryBeats(double minBpm = 70.0, double maxBpm = 180.0);
     ~AnalyzerQueenMaryBeats() override;
 
     AnalyzerPluginInfo info() const override {
@@ -48,6 +49,8 @@ class AnalyzerQueenMaryBeats : public AnalyzerBeatsPlugin {
     mixxx::audio::SampleRate m_sampleRate;
     int m_windowSize;
     int m_stepSizeFrames;
+    double m_minBpm;
+    double m_maxBpm;
     std::vector<double> m_detectionResults;
     QVector<mixxx::audio::FramePos> m_resultBeats;
 };

@@ -4,6 +4,7 @@
 #include "rendergraph/vertexupdaters/rgbvertexupdater.h"
 #include "track/track.h"
 #include "util/math.h"
+#include "waveform/renderers/waveformsignalcolors.h"
 #include "waveform/renderers/waveformwidgetrenderer.h"
 #include "waveform/waveform.h"
 
@@ -85,6 +86,10 @@ bool WaveformRendererFiltered::preprocessInner() {
     float allGain(1.0);
     float bandGain[3] = {1.0, 1.0, 1.0};
     getGains(&allGain, &bandGain[0], &bandGain[1], &bandGain[2]);
+    if (!m_bRgbStacked) {
+        bandGain[1] *= WaveformSignalColors::midScale();
+        bandGain[2] *= WaveformSignalColors::highScale();
+    }
 
     const float breadth = static_cast<float>(m_waveformRenderer->getBreadth());
     const float halfBreadth = breadth / 2.0f;

@@ -1,5 +1,8 @@
 #include "preferences/dialog/dlgprefwaveform.h"
 
+#include <QCheckBox>
+#include <QGridLayout>
+
 #include <QMetaEnum>
 
 #include "control/controlpushbutton.h"
@@ -29,6 +32,25 @@ DlgPrefWaveform::DlgPrefWaveform(
           m_pConfig(pConfig),
           m_pLibrary(pLibrary) {
     setupUi(this);
+
+    // Custom build: RBXPORT / Rekordbox / CDJ colours for the Filtered waveform and overview.
+    {
+        const ConfigKey threeBandKey(QStringLiteral("[Waveform]"), QStringLiteral("ThreeBandColors"));
+        auto* pThreeBand = new QCheckBox(
+                tr("3-band colours like RBXPORT and CDJs for the \"Filtered\" waveform and overview: "
+                   "blue bass, orange mids, white highs (after restarting Mixxx)"),
+                this);
+        pThreeBand->setChecked(m_pConfig->getValue(threeBandKey, false));
+        connect(pThreeBand, &QCheckBox::toggled, this, [this, threeBandKey](bool checked) {
+            m_pConfig->setValue(threeBandKey, checked);
+        });
+        if (auto* pGrid = qobject_cast<QGridLayout*>(
+                        waveformOverviewComboBox->parentWidget()->layout())) {
+            pGrid->addWidget(pThreeBand, pGrid->rowCount(), 0, 1, -1);
+        } else if (layout()) {
+            layout()->addWidget(pThreeBand);
+        }
+    }
 
     // Waveform overview init
     waveformOverviewComboBox->addItem(

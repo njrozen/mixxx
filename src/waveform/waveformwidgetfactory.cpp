@@ -385,6 +385,9 @@ bool WaveformWidgetFactory::setConfig(UserSettingsPointer config) {
         return false;
     }
 
+    WaveformSignalColors::setThreeBandColors(m_config->getValue(
+            ConfigKey(QStringLiteral("[Waveform]"), QStringLiteral("ThreeBandColors")), false));
+
     bool ok = false;
 
     int frameRate = m_config->getValue(kFrameRateKey, m_frameRate);
