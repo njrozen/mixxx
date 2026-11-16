@@ -1,5 +1,10 @@
 #include "preferences/dialog/dlgprefbeats.h"
 
+#include <QComboBox>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QSpinBox>
+
 #include "analyzer/analyzerbeats.h"
 #include "defs_urls.h"
 #include "moc_dlgprefbeats.cpp"
@@ -13,6 +18,44 @@ DlgPrefBeats::DlgPrefBeats(QWidget* parent, UserSettingsPointer pConfig)
           m_bReanalyze(m_bpmSettings.getReanalyzeWhenSettingsChangeDefault()),
           m_bReanalyzeImported(m_bpmSettings.getReanalyzeImportedDefault()) {
     setupUi(this);
+
+    // Custom build: analysis mode and BPM range, as in RBXPORT / Rekordbox.
+    // The mode is the "constant tempo" setting under its usual name in DJ software.
+    m_pAnalysisMode = new QComboBox(this);
+    m_pAnalysisMode->addItem(tr("Electronic music (one constant tempo, straight beat grid)"));
+    m_pAnalysisMode->addItem(tr("Varying tempo (live or older recordings, the grid follows the beats)"));
+    m_pAnalysisMode->setToolTip(checkBoxFixedTempo->toolTip());
+    auto* pModeRow = new QHBoxLayout();
+    pModeRow->addWidget(new QLabel(tr("Analysis mode"), this));
+    pModeRow->addWidget(m_pAnalysisMode, 1);
+    m_pBpmRangeMin = new QSpinBox(this);
+    m_pBpmRangeMax = new QSpinBox(this);
+    for (QSpinBox* pBox : {m_pBpmRangeMin, m_pBpmRangeMax}) {
+        pBox->setRange(40, 300);
+        pBox->setSuffix(tr(" BPM"));
+        pBox->setToolTip(tr("Detected tempi are halved or doubled until they lie in this range, "
+                            "so a track is not shown at half or double its tempo. "
+                            "70 to 180 suits most electronic music; a track faster than the upper "
+                            "limit is shown at half its tempo, so raise the limit for very fast music. "
+                            "Tracks are analyzed again for the new range when they are next loaded or analyzed."));
+    }
+    m_pBpmRangeMin->setValue(m_bpmSettings.getBpmRangeMin());
+    m_pBpmRangeMax->setValue(m_bpmSettings.getBpmRangeMax());
+    auto* pRangeRow = new QHBoxLayout();
+    pRangeRow->addWidget(new QLabel(tr("BPM range"), this));
+    pRangeRow->addWidget(m_pBpmRangeMin);
+    pRangeRow->addWidget(new QLabel(tr("to"), this));
+    pRangeRow->addWidget(m_pBpmRangeMax);
+    pRangeRow->addStretch(1);
+    verticalLayout->insertLayout(0, pModeRow);
+    verticalLayout->insertLayout(1, pRangeRow);
+    checkBoxFixedTempo->hide();
+    connect(m_pAnalysisMode,
+            QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this,
+            [this](int index) {
+                checkBoxFixedTempo->setChecked(index == 0);
+            });
 
     m_availablePlugins = AnalyzerBeats::availablePlugins();
     for (const auto& info : std::as_const(m_availablePlugins)) {
@@ -97,6 +140,8 @@ void DlgPrefBeats::slotResetToDefaults() {
     m_bFastAnalysisEnabled = m_bpmSettings.getFastAnalysisDefault();
     m_bReanalyze = m_bpmSettings.getReanalyzeWhenSettingsChangeDefault();
     m_bReanalyzeImported = m_bpmSettings.getReanalyzeImportedDefault();
+    m_pBpmRangeMin->setValue(m_bpmSettings.getBpmRangeMinDefault());
+    m_pBpmRangeMax->setValue(m_bpmSettings.getBpmRangeMaxDefault());
 
     slotUpdate();
 }
@@ -162,6 +207,10 @@ void DlgPrefBeats::slotUpdate() {
     }
 
     checkBoxFixedTempo->setChecked(m_bFixedTempoEnabled);
+    m_pAnalysisMode->setCurrentIndex(m_bFixedTempoEnabled ? 0 : 1);
+    m_pAnalysisMode->setEnabled(checkBoxFixedTempo->isEnabled());
+    m_pBpmRangeMin->setEnabled(m_bAnalyzerEnabled);
+    m_pBpmRangeMax->setEnabled(m_bAnalyzerEnabled);
     // Fast analysis cannot be combined with non-constant tempo beatgrids.
     checkBoxFastAnalysis->setChecked(m_bFastAnalysisEnabled && m_bFixedTempoEnabled);
 
@@ -206,4 +255,11 @@ void DlgPrefBeats::slotApply() {
     m_bpmSettings.setReanalyzeWhenSettingsChange(m_bReanalyze);
     m_bpmSettings.setReanalyzeImported(m_bReanalyzeImported);
     m_bpmSettings.setFastAnalysis(m_bFastAnalysisEnabled);
+    // The range has to span an octave, or some tempi could not be brought into it.
+    if (m_pBpmRangeMax->value() < 2 * m_pBpmRangeMin->value()) {
+        m_pBpmRangeMax->setValue(qMin(300, 2 * m_pBpmRangeMin->value()));
+        m_pBpmRangeMin->setValue(qMin(m_pBpmRangeMin->value(), m_pBpmRangeMax->value() / 2));
+    }
+    m_bpmSettings.setBpmRangeMin(m_pBpmRangeMin->value());
+    m_bpmSettings.setBpmRangeMax(m_pBpmRangeMax->value());
 }

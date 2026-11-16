@@ -41,9 +41,11 @@ DFConfig makeDetectionFunctionConfig(int stepSizeFrames, int windowSize) {
 
 } // namespace
 
-AnalyzerQueenMaryBeats::AnalyzerQueenMaryBeats()
+AnalyzerQueenMaryBeats::AnalyzerQueenMaryBeats(double minBpm, double maxBpm)
         : m_windowSize(0),
-          m_stepSizeFrames(0) {
+          m_stepSizeFrames(0),
+          m_minBpm(minBpm),
+          m_maxBpm(maxBpm) {
 }
 
 AnalyzerQueenMaryBeats::~AnalyzerQueenMaryBeats() {
@@ -116,16 +118,15 @@ bool AnalyzerQueenMaryBeats::finalize() {
         const auto middle = periods.begin() + periods.size() / 2;
         std::nth_element(periods.begin(), middle, periods.end());
         const double period = *middle;
-        const TempoCorrection::Result correction = TempoCorrection::analyze(df, period, kStepSecs);
+        const TempoCorrection::Result correction =
+                TempoCorrection::analyze(df, period, kStepSecs, m_minBpm, m_maxBpm);
         if (correction.factor != 1.0) {
             const double trackedBpm = 60.0 / (period * kStepSecs);
-            qDebug() << "AnalyzerQueenMaryBeats: tracked" << trackedBpm << "BPM, but the onsets fit"
-                     << trackedBpm * correction.factor << "BPM better (" << correction.tracked
-                     << "against"
-                     << (correction.factor == 2.0 ? correction.doubled
-                                                  : correction.factor > 1.0 ? correction.faster
-                                                                            : correction.slower)
-                     << "); tracking again at that tempo";
+            qDebug() << "AnalyzerQueenMaryBeats: tracked" << trackedBpm << "BPM; within" << m_minBpm
+                     << "to" << m_maxBpm << "BPM the onsets fit" << trackedBpm * correction.factor
+                     << "BPM (repeat strength: tracked" << correction.tracked << ", x1.5"
+                     << correction.faster << ", x2" << correction.doubled << ", x2/3"
+                     << correction.slower << "); tracking again at that tempo";
             std::fill(beatPeriod.begin(), beatPeriod.end(), 0.0);
             tempi.clear();
             tt.calculateBeatPeriod(df, beatPeriod, tempi, trackedBpm * correction.factor, true);

@@ -13,6 +13,8 @@ WaveformSignalColors::WaveformSignalColors()
         : m_dimBrightThreshold(kDefaultDimBrightThreshold) {
 }
 
+bool WaveformSignalColors::s_threeBandColors = false;
+
 bool WaveformSignalColors::setup(const QDomNode &node, const SkinContext& context) {
     // NOTE(rryan): It is critical that every color is converted to RGB with
     // toRgb(). Otherwise Mixxx will waste 3% of its CPU time while rendering
@@ -112,6 +114,13 @@ bool WaveformSignalColors::setup(const QDomNode &node, const SkinContext& contex
     m_dimBrightThreshold = context.selectInt(node, QStringLiteral("DimBrightThreshold"), &okay);
     if (!okay) {
         m_dimBrightThreshold = kDefaultDimBrightThreshold;
+    }
+
+    if (s_threeBandColors) {
+        // Bass at the back in blue, mids in orange, highs in front in white.
+        m_lowColor = QColor(0, 85, 225);
+        m_midColor = QColor(245, 165, 5);
+        m_highColor = QColor(245, 240, 215);
     }
 
     bool filteredColorValid = m_lowColor.isValid() && m_midColor.isValid() && m_highColor.isValid();

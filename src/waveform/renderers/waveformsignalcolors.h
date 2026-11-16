@@ -12,6 +12,24 @@ class WaveformSignalColors {
 
     bool setup(const QDomNode &node, const SkinContext& context);
 
+    /// Custom build: the low / mid / high colours of the Filtered waveforms and
+    /// overviews are blue, orange and white, as on RBXPORT, Rekordbox and CDJs
+    /// ("3 band"), instead of the skin's. Takes effect when the skin is loaded.
+    static void setThreeBandColors(bool enabled) {
+        s_threeBandColors = enabled;
+    }
+    static bool threeBandColors() {
+        return s_threeBandColors;
+    }
+    /// With the 3-band colours the mids and highs are drawn shorter than they
+    /// measure, in front of the bass, so all three stay visible (as on CDJs).
+    static float midScale() {
+        return s_threeBandColors ? 0.7f : 1.f;
+    }
+    static float highScale() {
+        return s_threeBandColors ? 0.45f : 1.f;
+    }
+
     inline const QColor& getSignalColor() const {
         return m_signalColor;
     }
@@ -65,6 +83,7 @@ class WaveformSignalColors {
     }
 
   protected:
+    static bool s_threeBandColors;
     void fallBackFromSignalColor();
     void fallBackDefaultColor();
 

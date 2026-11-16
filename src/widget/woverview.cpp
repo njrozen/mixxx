@@ -1441,6 +1441,8 @@ void WOverview::drawNextPixmapPartLMH(QPainter* pPainter,
 
     QColor highColor = m_signalColors.getHighColor();
     QPen highColorPen(QBrush(highColor), 1);
+    const float midScale = WaveformSignalColors::midScale();
+    const float highScale = WaveformSignalColors::highScale();
 
     int currentCompletion = 0;
     for (currentCompletion = m_actualCompletion;
@@ -1460,9 +1462,9 @@ void WOverview::drawNextPixmapPartLMH(QPainter* pPainter,
             currentCompletion += 2) {
         pPainter->setPen(midColorPen);
         pPainter->drawLine(QPoint(currentCompletion / 2,
-                                   -pWaveform->getMid(currentCompletion)),
+                                   -qRound(pWaveform->getMid(currentCompletion) * midScale)),
                 QPoint(currentCompletion / 2,
-                        pWaveform->getMid(currentCompletion + 1)));
+                        qRound(pWaveform->getMid(currentCompletion + 1) * midScale)));
     }
 
     for (currentCompletion = m_actualCompletion;
@@ -1470,9 +1472,9 @@ void WOverview::drawNextPixmapPartLMH(QPainter* pPainter,
             currentCompletion += 2) {
         pPainter->setPen(highColorPen);
         pPainter->drawLine(QPoint(currentCompletion / 2,
-                                   -pWaveform->getHigh(currentCompletion)),
+                                   -qRound(pWaveform->getHigh(currentCompletion) * highScale)),
                 QPoint(currentCompletion / 2,
-                        pWaveform->getHigh(currentCompletion + 1)));
+                        qRound(pWaveform->getHigh(currentCompletion + 1) * highScale)));
     }
 
     // Evaluate waveform ratio peak

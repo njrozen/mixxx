@@ -17,6 +17,8 @@
 #define BPM_REANALYZE_WHEN_SETTINGS_CHANGE "ReanalyzeWhenSettingsChange"
 #define BPM_REANALYZE_IMPORTED "ReanalyzeImported"
 #define BPM_FAST_ANALYSIS_ENABLED "FastAnalysisEnabled"
+#define BPM_RANGE_MIN "BpmRangeMin"
+#define BPM_RANGE_MAX "BpmRangeMax"
 
 class BeatDetectionSettings {
   public:
@@ -39,6 +41,12 @@ class BeatDetectionSettings {
 
     DEFINE_PREFERENCE_HELPERS(FastAnalysis, bool,
                               BPM_CONFIG_KEY, BPM_FAST_ANALYSIS_ENABLED, false);
+
+    // Custom build: detected tempi are halved or doubled into this range
+    // (the analysis BPM range of RBXPORT and Rekordbox).
+    DEFINE_PREFERENCE_HELPERS(BpmRangeMin, int, BPM_CONFIG_KEY, BPM_RANGE_MIN, 70);
+
+    DEFINE_PREFERENCE_HELPERS(BpmRangeMax, int, BPM_CONFIG_KEY, BPM_RANGE_MAX, 180);
 
     QString getBeatPluginId() const {
         return m_pConfig->getValue<QString>(ConfigKey(
