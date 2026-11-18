@@ -40,6 +40,7 @@ Contents:
 | `src/effects/backends/builtin/tremoloeffect.cpp` | Tremolo goes up to 16 per beat (1/16 beat), for the TRANS pad FX. |
 | `src/analyzer/plugins/tempocorrection.h`, `analyzerqueenmarybeats.cpp` | BPM analysis: the beat tracker leans towards 120 BPM and read music at about 170 BPM as 113 (two thirds). The tracked tempo is now checked against the onsets themselves; if 1.5 x the tempo fits at least as well, the track is tracked again at that tempo. In the same way, a tempo is doubled when the half beats repeat about as well as the beats. The result always lies in the **BPM range** set in Preferences > Beat Detection (70 to 180 by default, the analysis range of RBXPORT and Rekordbox): a tempo outside it is halved or doubled into it, so a track faster than the upper limit shows half its tempo (186 reads 93, as in RBXPORT); raise the limit for very fast music. "Analysis mode" on the same page is Mixxx's constant-tempo setting under its usual name: Electronic music (one tempo, straight grid) or Varying tempo. Changing the range analyses tracks again when they are next loaded or analysed. Tracks analysed before the correction are analysed once more by themselves, whatever the "re-analyze" preferences say: when they are loaded on a deck, or all at once in the library's **Analyze** view (All > Select All > Analyze). Lock the BPM of a track (the padlock in the BPM column) to keep its grid as it is. Grids imported from Rekordbox and BPM-locked tracks are never touched (`src/analyzer/analyzerbeats.cpp`). `C:\mixxx-dev\tools\bpm-test` runs the same analysis on audio files from the command line. |
 | `src/waveform/renderers/waveformsignalcolors.*`, `allshader/waveformrendererfiltered.cpp`, the overview drawing | Preferences > Waveforms > "3-band colours like RBXPORT and CDJs": the Filtered waveform and overview draw the bass in blue, the mids in orange and the highs in white, with mids and highs shorter in front of the bass. Needs the waveform type and the overview type set to Filtered, and a restart. |
+| `src/library/related/*`, `res/images/library/ic_library_related.svg` | **Related Tracks** in the library sidebar: the tracks that mix best with what is playing, by tempo and key (see below). |
 | `res/controllers/Pioneer-DDJ-T1-HID-Lights.hid.xml`, `Pioneer-DDJ-T1-HID-Lights.js` | Drives the DDJ-T1's lights, which only listen on its HID interface. |
 | `tools/DDJ-T1-LightTest.ps1` | Stand-alone test for the DDJ-T1 lights (no Mixxx needed). |
 
@@ -54,6 +55,27 @@ build on **Mixxx 2.6**, which adds **stems**: NI-format `.stem.mp4` files load w
 (drums, bass, melody, vocals), each with its own volume and mute. Mixxx 2.6 is not released yet
 (beta, the `2.6` branch), so expect the odd rough edge. The Mixxx 2.5.6 version stays in
 `C:\mixxx-dev\mixxx` (branch `visualizer-album-art`).
+
+### Related Tracks
+
+**Related Tracks** in the library sidebar lists the tracks that should mix well with what is
+playing, best first, with a **Match %** column:
+
+- **Related Tracks** itself and **All playing decks** use every playing deck together, so a track
+  has to suit all of them (the weakest fit counts as much as the average). While nothing plays,
+  every loaded deck is used.
+- **Deck 1**, **Deck 2** ... (expand the item) use that deck alone, playing or not.
+- **Tempo** is the deck's current tempo, with the pitch fader: 100 % at the same BPM, nothing at
+  8 % apart. Half and double tempo (87 against 174) count, a little lower.
+- **Key** is the deck's current key, on the Camelot / Open Key wheel: same key best, then one step
+  around the wheel or the relative major / minor, then one step and the other mode, then two steps
+  or a semitone up ("energy boost"). Tempo counts a little more than key (55 / 45).
+- Tracks on the decks are left out, and so are tracks below 40 %; at most 300 are listed. Tracks
+  without a BPM or key count as half a match on that part.
+- The list follows the decks while it is open: a track loaded or ejected, a deck started or
+  stopped, the key changed, or the tempo moved by more than 1 %. Load, preview, add to Auto DJ,
+  crates and playlists work as in any track list.
+- Tracks Mixxx shows as missing (moved files) are not suggested: relocate or rescan them first.
 
 ## 2. Building and running it
 

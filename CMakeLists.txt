@@ -1459,6 +1459,9 @@ add_library(
   src/library/recording/dlgrecording.cpp
   src/library/recording/dlgrecording.ui
   src/library/recording/recordingfeature.cpp
+  src/library/related/relatedtablemodel.cpp
+  src/library/related/relatedtrackscore.cpp
+  src/library/related/relatedtracksfeature.cpp
   src/library/rekordbox/rekordboxfeature.cpp
   src/library/rhythmbox/rhythmboxfeature.cpp
   src/library/scanner/importfilestask.cpp
