@@ -20,10 +20,15 @@ class VisualizerAudioTap {
 
     /// Start/stop capturing. Stopping also discards buffered audio.
     static void setActive(bool active);
+    /// The MixxxDroid link's own copy (a second reader would steal the visualizer's audio).
+    static void setLinkActive(bool active);
+    static int readLink(CSAMPLE* pDest, int maxSamples);
+
     static bool isActive() {
         return s_active.load(std::memory_order_relaxed);
     }
 
   private:
     static std::atomic<bool> s_active;
+    static std::atomic<bool> s_linkActive;
 };

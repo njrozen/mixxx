@@ -38,6 +38,7 @@ class LibraryExporter;
 /// For the main view, an instance of class MixxxView is
 /// created which creates your view.
 class VisualizerManager;
+class MixxxDroidLink;
 
 class MixxxMainWindow : public QMainWindow {
     Q_OBJECT
@@ -143,6 +144,7 @@ class MixxxMainWindow : public QMainWindow {
     GuiTick* m_pGuiTick;
     VisualsManager* m_pVisualsManager;
     std::unique_ptr<VisualizerManager> m_pVisualizerManager;
+    std::unique_ptr<MixxxDroidLink> m_pMixxxDroidLink;
 
     parented_ptr<WMainMenuBar> m_pMenuBar;
 #ifdef __LINUX__

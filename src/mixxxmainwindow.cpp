@@ -31,6 +31,7 @@
 #include "dialog/dlgkeywheel.h"
 #include "moc_mixxxmainwindow.cpp"
 #include "preferences/dialog/dlgpreferences.h"
+#include "mixxxdroid/mixxxdroidlink.h"
 #include "visualizer/visualizermanager.h"
 #ifdef __BROADCAST__
 #include "broadcast/broadcastmanager.h"
@@ -307,6 +308,10 @@ void MixxxMainWindow::initialize() {
     // The [Visualizer] controls must exist before the skin binds its button to them.
     m_pVisualizerManager = std::make_unique<VisualizerManager>(
             m_pCoreServices->getSettings(), m_pCoreServices->getPlayerManager());
+    // MixxxDroid on an AYN Thor (USB cable): the screen and controls of decks 3 and 4.
+    m_pMixxxDroidLink = std::make_unique<MixxxDroidLink>(m_pCoreServices->getSettings(),
+            m_pCoreServices->getPlayerManager(),
+            m_pCoreServices->getLibrary());
 
     WaveformWidgetFactory::createInstance(); // takes a long time
     WaveformWidgetFactory::instance()->setConfig(m_pCoreServices->getSettings());
@@ -553,6 +558,7 @@ MixxxMainWindow::~MixxxMainWindow() {
 
     qDebug() << t.elapsed(false).debugMillisWithUnit() << "deleting DlgPreferences";
     delete m_pPrefDlg;
+    m_pMixxxDroidLink.reset();
 
     qDebug() << t.elapsed(false).debugMillisWithUnit() << "deleting VisualizerManager";
     m_pVisualizerManager.reset();

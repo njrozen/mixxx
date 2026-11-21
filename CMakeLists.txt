@@ -1343,6 +1343,7 @@ add_library(
   src/engine/enginebuffer.cpp
   src/engine/enginedelay.cpp
   src/engine/enginemixer.cpp
+  src/mixxxdroid/mixxxdroidlink.cpp
   src/visualizer/albumartpreset.cpp
   src/visualizer/visualizeraudiotap.cpp
   src/visualizer/visualizerglew.cpp

@@ -356,3 +356,20 @@ presets that still react to the music.
   mids and highs, because they are written for those three.
 
 The mixer-driven picture effects (section 4a) work on album art presets too.
+
+## MixxxDroid link (AYN Thor)
+
+`src/mixxxdroid/mixxxdroidlink.*`: MixxxDroid, the Android DJ app in `C:\mixxx-dev\dualamp-dj`, running on an AYN
+Thor on the PC's USB cable, becomes the screen and controls of **decks 3 and 4**. Mixxx still plays them (with decks
+1 and 2, through the same sound card, with sync and effects), so the DDJ-T1's decks C and D work on them as usual.
+
+- Mixxx listens on `localhost:50547` and runs `adb reverse tcp:50547 tcp:50547` every few seconds while the Thor
+  is not connected, so the cable carries the connection (adb from PATH or the Android SDK's platform-tools). The app
+  connects by itself (Settings > Audio > Mixxx link). Nothing else can reach the port.
+- To the Thor, 30 times a second: position, tempo, loops, hot cues, cue point, keylock, headphone cue, volume, gain,
+  EQ, filter (quick effect), VU, crossfader. For each loaded track: title, beat grid, key, a 3-band waveform (Mixxx's
+  own, 100 points a second) and the cover. The library (all tracks, crates, playlists, covers on request), and the
+  main mix at 11 kHz for the visualizer behind the Thor's waveforms (a second ring in `VisualizerAudioTap`).
+- From the Thor: knobs and buttons of decks 3 and 4 only (and the crossfader), tracks to load on them, seeking,
+  the jog (`wheel`), beat grid nudges (`beats_translate_*`, `beats_adjust_*`).
+- Messages are JSON after a 4-byte big-endian length.
