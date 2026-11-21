@@ -32,9 +32,23 @@
 #include "track/beats.h"
 #include "track/track.h"
 #include "visualizer/visualizeraudiotap.h"
+#include "waveform/isynctimeprovider.h"
+#include "waveform/visualplayposition.h"
 #include "waveform/waveform.h"
 
 namespace {
+
+/// "The next display frame is now": VisualPlayPosition then gives the position being heard at this moment, as
+/// Mixxx's own waveforms see it (updated every audio buffer, where "playposition" is only 15 times a second).
+class NowSyncTime : public VSyncTimeProvider {
+  public:
+    std::chrono::microseconds fromTimerToNextSync(const PerformanceTimer& timer) override {
+        return std::chrono::microseconds(timer.elapsed().toIntegerMicros());
+    }
+    std::chrono::microseconds getSyncInterval() const override {
+        return std::chrono::microseconds(16667);
+    }
+};
 
 constexpr int kTickMs = 33;          // state 30 times a second
 constexpr int kAdbEveryMs = 4000;    // "adb reverse" while the Thor is not connected
@@ -98,10 +112,12 @@ MixxxDroidLink::MixxxDroidLink(UserSettingsPointer pConfig,
           m_pAdbTimer(new QTimer(this)),
           m_adb(findAdb()),
           m_pCoverRequester(new QObject(this)) {
-    for (int i = 0; i < 2; ++i) {
-        m_decks[i].number = i + 3;
-        m_decks[i].group = QStringLiteral("[Channel%1]").arg(i + 3);
+    for (int i = 0; i < 4; ++i) {
+        m_decks[i].number = i + 1;
+        m_decks[i].group = QStringLiteral("[Channel%1]").arg(i + 1);
+        m_decks[i].thor = i >= 2;
     }
+    m_clock.start();
     connect(m_pServer, &QTcpServer::newConnection, this, &MixxxDroidLink::onNewConnection);
     // Localhost only: the Thor comes in through adb on the cable, nothing else can reach it.
     if (!m_pServer->listen(QHostAddress::LocalHost, kPort)) {
@@ -159,13 +175,19 @@ void MixxxDroidLink::onNewConnection() {
             if (m_pClient == pSocket) {
                 m_pClient = nullptr;
                 m_pTick->stop();
+                // A stick held as the cable came out must not leave the deck bent.
+                for (const auto& deck : m_decks) {
+                    if (deck.thor) {
+                        set(deck.group, QStringLiteral("wheel"), 0.0);
+                    }
+                }
                 VisualizerAudioTap::setLinkActive(false);
                 qInfo() << "MixxxDroid link: the Thor disconnected";
             }
             pSocket->deleteLater();
         });
         qInfo() << "MixxxDroid link: the Thor connected";
-        send(QJsonObject{{"t", "hello"}, {"version", 1}, {"decks", QJsonArray{3, 4}}});
+        send(QJsonObject{{"t", "hello"}, {"version", 2}, {"decks", QJsonArray{3, 4}}, {"view", QJsonArray{1, 2}}});
         for (const auto& deck : m_decks) {
             sendTrack(deck);
         }
@@ -247,11 +269,23 @@ void MixxxDroidLink::push(const QString& group, const QString& item) {
 MixxxDroidLink::DeckLink* MixxxDroidLink::deckFor(const QJsonObject& message) {
     const int number = message.value("deck").toInt();
     for (auto& deck : m_decks) {
-        if (deck.number == number) {
+        if (deck.number == number && deck.thor) {
             return &deck;
         }
     }
-    return nullptr; // only decks 3 and 4 are the Thor's
+    return nullptr; // only decks 3 and 4 are the Thor's (1 and 2 it only shows)
+}
+
+double MixxxDroidLink::heardPosition(const QString& group, double duration) {
+    const QSharedPointer<VisualPlayPosition> pVisual = VisualPlayPosition::getVisualPlayPosition(group);
+    if (pVisual && pVisual->isValid()) {
+        NowSyncTime now;
+        const double fraction = pVisual->getAtNextVSync(&now);
+        if (fraction >= 0) {
+            return fraction * duration;
+        }
+    }
+    return get(group, QStringLiteral("playposition")) * duration;
 }
 
 void MixxxDroidLink::handle(const QJsonObject& message) {
@@ -447,8 +481,15 @@ void MixxxDroidLink::onTick() {
 
 void MixxxDroidLink::sendState() {
     QJsonArray decks;
-    for (const auto& deck : m_decks) {
+    const qint64 nowMicros = m_clock.elapsed().toIntegerMicros();
+    for (auto& deck : m_decks) {
         const QString& g = deck.group;
+        if (!deck.thor && get(g, QStringLiteral("track_loaded")) <= 0) {
+            // Decks 1 and 2 are only to look at: nothing to send while empty.
+            decks.append(QJsonObject{{"deck", deck.number}, {"loaded", false}});
+            deck.lastPos = -1;
+            continue;
+        }
         const double rate = get(g, QStringLiteral("track_samplerate"));
         // Cue, loop and hot cue positions are in samples (two per frame).
         auto seconds = [rate](double samples) { return samples >= 0 && rate > 0 ? samples / 2.0 / rate : -1.0; };
@@ -458,12 +499,29 @@ void MixxxDroidLink::sendState() {
             const bool set = get(g, QStringLiteral("hotcue_%1_status").arg(h)) > 0;
             hot.append(set ? seconds(get(g, QStringLiteral("hotcue_%1_position").arg(h))) : -1.0);
         }
+        // The position heard now, and how fast it moves (track seconds a second): the tempo, the wheel, a
+        // controller's jog... measured from the last report, so the Thor's waveform glides without guessing.
+        const bool playing = get(g, QStringLiteral("play")) > 0;
+        const double wheel = get(g, QStringLiteral("wheel"));
+        const double pos = heardPosition(g, duration);
+        const double model = playing ? std::max(0.0, get(g, QStringLiteral("rate_ratio"))) + wheel : wheel;
+        if (deck.lastPos >= 0 && nowMicros > deck.lastPosMicros) {
+            const double measured = (pos - deck.lastPos) / ((nowMicros - deck.lastPosMicros) / 1e6);
+            // A jump (seek, loop, hot cue) is not a speed.
+            deck.rate = std::abs(measured - model) > 0.5 ? model : deck.rate * 0.5 + measured * 0.5;
+        } else {
+            deck.rate = model;
+        }
+        deck.lastPos = pos;
+        deck.lastPosMicros = nowMicros;
         decks.append(QJsonObject{
                 {"deck", deck.number},
                 {"loaded", get(g, QStringLiteral("track_loaded")) > 0},
-                {"pos", get(g, QStringLiteral("playposition")) * duration},
+                {"pos", pos},
+                {"rate", deck.rate},
+                {"wheel", wheel},
                 {"duration", duration},
-                {"playing", get(g, QStringLiteral("play")) > 0},
+                {"playing", playing},
                 {"bpm", get(g, QStringLiteral("bpm"))},
                 {"fileBpm", get(g, QStringLiteral("file_bpm"))},
                 {"keylock", get(g, QStringLiteral("keylock")) > 0},

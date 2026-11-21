@@ -12,6 +12,7 @@
 #include <memory>
 
 #include "preferences/usersettings.h"
+#include "util/performancetimer.h"
 #include "track/track_decl.h"
 
 class ControlProxy;
@@ -33,6 +34,7 @@ class QTimer;
 /// track (title, beat grid, key, a 3-band waveform at 100 points a second, the cover), the library (all tracks,
 /// crates, playlists, covers on request) and the main mix at 11 kHz for its visualizer.
 /// From the Thor: knobs and buttons of decks 3 and 4 (only those, and the crossfader), and tracks to load on them.
+/// Decks 1 and 2 are sent too, to be seen beside 3 or 4 on the Thor (to beatmatch against), but stay the PC's.
 class MixxxDroidLink : public QObject {
     Q_OBJECT
   public:
@@ -52,9 +54,15 @@ class MixxxDroidLink : public QObject {
 
   private:
     struct DeckLink {
-        int number = 0;  // 3 or 4
+        int number = 0;  // 1-4
         QString group;   // [Channel3]
         bool connected = false;
+        // The Thor's to control (3 and 4); 1 and 2 are only shown there, beside them.
+        bool thor = false;
+        // The last heard position, for the playback rate sent with it.
+        double lastPos = -1;
+        qint64 lastPosMicros = 0;
+        double rate = 0;
         TrackPointer pTrack;
         QMetaObject::Connection waveformConnection, beatsConnection, keyConnection;
     };
@@ -72,6 +80,7 @@ class MixxxDroidLink : public QObject {
     void sendLibrary(const QString& source);
     void requestCover(qint64 trackId, int size, int deck);
     DeckLink* deckFor(const QJsonObject& message);
+    double heardPosition(const QString& group, double duration);
 
     ControlProxy* control(const QString& group, const QString& item);
     double get(const QString& group, const QString& item);
@@ -88,7 +97,8 @@ class MixxxDroidLink : public QObject {
     QTimer* m_pAdbTimer;
     QString m_adb;
     QHash<QString, ControlProxy*> m_controls;
-    std::array<DeckLink, 2> m_decks;
+    std::array<DeckLink, 4> m_decks;
+    PerformanceTimer m_clock;
     // Covers being fetched: track location -> (track id, deck number or 0, size).
     QObject* m_pCoverRequester;
     struct CoverRequest {

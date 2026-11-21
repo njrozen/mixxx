@@ -370,6 +370,10 @@ Thor on the PC's USB cable, becomes the screen and controls of **decks 3 and 4**
   EQ, filter (quick effect), VU, crossfader. For each loaded track: title, beat grid, key, a 3-band waveform (Mixxx's
   own, 100 points a second) and the cover. The library (all tracks, crates, playlists, covers on request), and the
   main mix at 11 kHz for the visualizer behind the Thor's waveforms (a second ring in `VisualizerAudioTap`).
+- Decks 1 and 2 are sent too (state and tracks), only to be shown beside 3 or 4 on the Thor; nothing from the Thor
+  reaches them. The position sent is the one heard now (`VisualPlayPosition`, as Mixxx's waveforms; `playposition`
+  only moves 15 times a second), with the rate it moves at (measured between reports, so the DDJ's jog counts) and
+  the `wheel`. The Thor's held wheel is reset when it disconnects.
 - From the Thor: knobs and buttons of decks 3 and 4 only (and the crossfader), tracks to load on them, seeking,
   the jog (`wheel`), beat grid nudges (`beats_translate_*`, `beats_adjust_*`).
 - Messages are JSON after a 4-byte big-endian length.
