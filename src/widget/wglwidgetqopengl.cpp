@@ -1,4 +1,5 @@
 #include <QResizeEvent>
+#include <QtDebug>
 
 #include "widget/openglwindow.h"
 #include "widget/tooltipqopengl.h"
@@ -60,6 +61,15 @@ bool WGLWidget::isContextValid() const {
 
 void WGLWidget::makeCurrentIfNeeded() {
     if (m_pOpenGLWindow && m_pOpenGLWindow->context() != QOpenGLContext::currentContext()) {
+        // Custom build: with neither a context nor a native window yet, Qt would
+        // create the context without a window and fail to make it current (logged as
+        // "Attempted to initialize QOpenGLWindow without a platform window"), and the
+        // OpenGL calls that follow crash. Leave it until the window is shown.
+        if (!m_pOpenGLWindow->isValid() && !m_pOpenGLWindow->handle()) {
+            qInfo() << "WGLWidget: not making current, no native window yet:"
+                    << metaObject()->className() << objectName();
+            return;
+        }
         m_pOpenGLWindow->makeCurrent();
     }
 }
