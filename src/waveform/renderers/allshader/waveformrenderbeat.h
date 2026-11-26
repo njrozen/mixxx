@@ -28,6 +28,8 @@ class allshader::WaveformRenderBeat final : public allshader::WaveformRenderer {
     mixxx::UnicolorShader m_shader;
     QColor m_color;
     VertexData m_vertices;
+    VertexData m_beatMarkers; // RBXPORT look: beat marks at the edges
+    VertexData m_barMarkers;  // ... in red on the first beat of each bar
 
     bool m_isSlipRenderer;
 

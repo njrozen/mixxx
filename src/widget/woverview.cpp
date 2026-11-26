@@ -1445,6 +1445,33 @@ void WOverview::drawNextPixmapPartLMH(QPainter* pPainter,
     const float highScale = WaveformSignalColors::highScale();
 
     int currentCompletion = 0;
+    if (WaveformSignalColors::threeBandColors()) {
+        // The 3-band look draws it one-sided from the bottom, like RBXPORT and CDJs:
+        // both channels together, up from the lower edge.
+        const int bottom = m_waveformSourceImage.height() / 2;
+        auto drawBand = [&](const QPen& pen, auto level, float scale) {
+            pPainter->setPen(pen);
+            for (int completion = m_actualCompletion; completion < nextCompletion;
+                    completion += 2) {
+                const int height = qRound((level(completion) + level(completion + 1)) * scale);
+                if (height > 0) {
+                    pPainter->drawLine(QPoint(completion / 2, bottom),
+                            QPoint(completion / 2, bottom - height));
+                }
+            }
+        };
+        drawBand(lowColorPen, [&](int i) { return pWaveform->getLow(i); }, 1.f);
+        drawBand(midColorPen, [&](int i) { return pWaveform->getMid(i); }, midScale);
+        drawBand(highColorPen, [&](int i) { return pWaveform->getHigh(i); }, highScale);
+        for (int completion = m_actualCompletion; completion < nextCompletion; completion += 2) {
+            m_waveformPeak = math_max3(m_waveformPeak,
+                    static_cast<float>(pWaveform->getAll(completion)),
+                    static_cast<float>(pWaveform->getAll(completion + 1)));
+        }
+        m_actualCompletion = nextCompletion;
+        return;
+    }
+
     for (currentCompletion = m_actualCompletion;
             currentCompletion < nextCompletion;
             currentCompletion += 2) {

@@ -5,8 +5,20 @@
 #include "skin/legacy/skincontext.h"
 #include "track/track.h"
 #include "waveform/renderers/allshader/matrixforwidgetgeometry.h"
+#include "waveform/renderers/waveformsignalcolors.h"
 #include "waveform/renderers/waveformwidgetrenderer.h"
 #include "widget/wskincolor.h"
+
+namespace {
+
+// RBXPORT look: the beat marks at the top and bottom edge.
+constexpr float kMarkerWidth = 3.f;
+constexpr float kMarkerHeight = 7.f;
+constexpr int kBeatsPerBar = 4;
+const QColor kBeatMarkerColor(235, 235, 235);
+const QColor kBarMarkerColor(235, 35, 35);
+
+} // namespace
 
 namespace allshader {
 
@@ -90,6 +102,11 @@ void WaveformRenderBeat::paintGL() {
     const int reserved = numBeatsInRange * numVerticesPerLine;
     m_vertices.clear();
     m_vertices.reserve(reserved);
+    const bool markers = WaveformSignalColors::beatMarkers() && !m_isSlipRenderer;
+    m_beatMarkers.clear();
+    m_barMarkers.clear();
+    // Bars count from the first beat of the grid.
+    const auto firstGridBeat = trackBeats->cfirstmarker();
 
     for (auto it = trackBeats->iteratorFrom(startPosition);
             it != trackBeats->cend() && *it <= endPosition;
@@ -108,6 +125,16 @@ void WaveformRenderBeat::paintGL() {
                 0.f,
                 x2,
                 m_isSlipRenderer ? rendererBreadth / 2 : rendererBreadth);
+        if (markers) {
+            const int beatInBar = static_cast<int>(((it - firstGridBeat) % kBeatsPerBar +
+                                                           kBeatsPerBar) %
+                    kBeatsPerBar);
+            VertexData& marks = beatInBar == 0 ? m_barMarkers : m_beatMarkers;
+            const float left = x1 + 0.5f - kMarkerWidth / 2.f;
+            const float right = left + kMarkerWidth;
+            marks.addRectangle(left, 0.f, right, kMarkerHeight);
+            marks.addRectangle(left, rendererBreadth - kMarkerHeight, right, rendererBreadth);
+        }
     }
 
     DEBUG_ASSERT(reserved == m_vertices.size());
@@ -128,6 +155,16 @@ void WaveformRenderBeat::paintGL() {
     m_shader.setUniformValue(colorLocation, m_color);
 
     glDrawArrays(GL_TRIANGLES, 0, m_vertices.size());
+
+    for (const auto& [pMarks, color] : {std::pair{&m_beatMarkers, kBeatMarkerColor},
+                 std::pair{&m_barMarkers, kBarMarkerColor}}) {
+        if (pMarks->size() == 0) {
+            continue;
+        }
+        m_shader.setAttributeArray(positionLocation, GL_FLOAT, pMarks->constData(), 2);
+        m_shader.setUniformValue(colorLocation, color);
+        glDrawArrays(GL_TRIANGLES, 0, pMarks->size());
+    }
 
     m_shader.disableAttributeArray(positionLocation);
     m_shader.release();

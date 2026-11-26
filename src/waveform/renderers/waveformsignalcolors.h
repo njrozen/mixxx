@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QColor>
+#include <cmath>
 #include <QDomNode>
 
 #include "skin/legacy/skincontext.h"
@@ -21,13 +22,27 @@ class WaveformSignalColors {
     static bool threeBandColors() {
         return s_threeBandColors;
     }
-    /// With the 3-band colours the mids and highs are drawn shorter than they
-    /// measure, in front of the bass, so all three stay visible (as on CDJs).
+    /// With the 3-band colours the mids and highs are drawn a little shorter than
+    /// they measure, in front of the bass, so all three stay visible (as on CDJs).
     static float midScale() {
-        return s_threeBandColors ? 0.7f : 1.f;
+        return s_threeBandColors ? 0.9f : 1.f;
     }
     static float highScale() {
-        return s_threeBandColors ? 0.45f : 1.f;
+        return s_threeBandColors ? 0.75f : 1.f;
+    }
+    /// Height to draw for a band level (0 to `maxValue`). With the 3-band look the
+    /// quieter parts are drawn larger, so the waveform fills its lane as on RBXPORT
+    /// and CDJs instead of a thin line with only the kicks sticking out.
+    static float shapeValue(float value, float maxValue) {
+        if (!s_threeBandColors || value <= 0.f) {
+            return value;
+        }
+        return maxValue * std::pow(value / maxValue, kThreeBandShape);
+    }
+    /// The 3-band look also marks every beat at the top and bottom edge, in red on
+    /// the first beat of each bar.
+    static bool beatMarkers() {
+        return s_threeBandColors;
     }
 
     inline const QColor& getSignalColor() const {
@@ -83,6 +98,7 @@ class WaveformSignalColors {
     }
 
   protected:
+    static constexpr float kThreeBandShape = 0.8f;
     static bool s_threeBandColors;
     void fallBackFromSignalColor();
     void fallBackDefaultColor();
