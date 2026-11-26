@@ -1,5 +1,8 @@
 #include <QApplication>
 #include <QDir>
+#include <QDirIterator>
+#include <QFile>
+#include <QFileInfo>
 #include <QPixmapCache>
 #include <QString>
 #include <QStringList>
@@ -55,6 +58,45 @@ const QString kNotifyMaxDbgTimeKey = QStringLiteral("notify_max_dbg_time");
 // the SVG rendering happens sometimes during normal operation.
 // An indicator that the QPixmapCache was too small.
 constexpr int kPixmapCacheLimitAt100PercentZoom = 32 * 1024; // 32 MByte
+
+#ifdef Q_OS_WIN
+// Custom build: Mixxx 2.6 with the visualizer and the other additions keeps its
+// own settings folder next to the regular one, %LOCALAPPDATA%\Mixxx-2.6-custom.
+// Mixxx 2.6 upgrades the settings and library database, which a regular Mixxx
+// 2.5 could not read afterwards.
+const QString kOwnSettingsFolderSuffix = QStringLiteral("-2.6-custom");
+
+void copyFolder(const QString& from, const QString& to) {
+    QDirIterator files(from, QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+    while (files.hasNext()) {
+        const QString source = files.next();
+        if (files.fileName().startsWith(QStringLiteral("mixxx.log"))) {
+            continue; // the old logs are of no use here
+        }
+        const QString target = QDir(to).filePath(QDir(from).relativeFilePath(source));
+        QDir().mkpath(QFileInfo(target).absolutePath());
+        QFile::copy(source, target);
+    }
+}
+
+/// Uses the custom build's own settings folder unless --settings-path names
+/// another one. On the first start it is a copy of the regular Mixxx folder, so
+/// the library, mappings and preferences carry over (the regular folder is left
+/// as it is). This used to be done by a start script; now mixxx.exe itself, a
+/// shortcut to it or a taskbar pin all start the same way.
+void useOwnSettingsFolder(CmdlineArgs* pArgs) {
+    if (pArgs->getSettingsPathSet()) {
+        return;
+    }
+    const QDir regular(pArgs->getSettingsPath());
+    const QDir own(regular.absolutePath() + kOwnSettingsFolderSuffix);
+    if (!own.exists(MIXXX_SETTINGS_FILE) && regular.exists(MIXXX_SETTINGS_FILE)) {
+        copyFolder(regular.absolutePath(), own.absolutePath());
+    }
+    QDir().mkpath(own.absolutePath());
+    pArgs->setSettingsPath(own.absolutePath() + QStringLiteral("/"));
+}
+#endif
 
 int runMixxx(MixxxApplication* pApp, const CmdlineArgs& args) {
     CmdlineArgs::Instance().parseForUserFeedback();
@@ -217,6 +259,9 @@ int main(int argc, char * argv[]) {
     if (!args.parse(argc, argv)) {
         return kParseCmdlineArgsErrorExitCode;
     }
+#ifdef Q_OS_WIN
+    useOwnSettingsFolder(&args);
+#endif
 
     // If you change this here, you also need to change it in
     // ErrorDialogHandler::errorDialog(). TODO(XXX): Remove this hack.
