@@ -5,10 +5,11 @@
 #include "engine/engine.h"
 #include "moc_waveformrenderbeat.cpp"
 #include "rendergraph/geometry.h"
-#include "rendergraph/material/unicolormaterial.h"
-#include "rendergraph/vertexupdaters/vertexupdater.h"
+#include "rendergraph/material/rgbamaterial.h"
+#include "rendergraph/vertexupdaters/rgbavertexupdater.h"
 #include "skin/legacy/skincontext.h"
 #include "track/track.h"
+#include "waveform/renderers/waveformsignalcolors.h"
 #include "waveform/renderers/waveformwidgetrenderer.h"
 #include "waveform/waveform.h"
 #include "waveform/waveformwidgetfactory.h"
@@ -16,13 +17,25 @@
 
 using namespace rendergraph;
 
+namespace {
+
+// RBXPORT look: the beat marks at the top and bottom edge.
+constexpr float kMarkerWidth = 3.f;
+constexpr float kMarkerHeight = 7.f;
+constexpr int kBeatsPerBar = 4;
+const QVector4D kBeatMarkerColor(0.92f, 0.92f, 0.92f, 1.f);
+const QVector4D kBarMarkerColor(0.92f, 0.14f, 0.14f, 1.f);
+
+} // namespace
+
 namespace allshader {
 
 WaveformRenderBeat::WaveformRenderBeat(WaveformWidgetRenderer* waveformWidget,
         ::WaveformRendererAbstract::PositionSource type)
         : ::WaveformRendererAbstract(waveformWidget),
           m_isSlipRenderer(type == ::WaveformRendererAbstract::Slip) {
-    initForRectangles<UniColorMaterial>(0);
+    // Colours per vertex: the RBXPORT look draws red and white marks as well.
+    initForRectangles<RGBAMaterial>(0);
     setUsePreprocess(true);
 }
 
@@ -110,10 +123,18 @@ bool WaveformRenderBeat::preprocessInner() {
     const int numBoxesPerBeat = (m_isSlipRenderer && splitStemTracks)
             ? mixxx::kMaxSupportedStems
             : 1;
-    const int reserved = numBeatsInRange * numVerticesPerLine * numBoxesPerBeat;
+    const bool markers = WaveformSignalColors::beatMarkers() && !m_isSlipRenderer;
+    const int markersPerBeat = markers ? 2 : 0; // top and bottom
+    const int reserved = numBeatsInRange * numVerticesPerLine * (numBoxesPerBeat + markersPerBeat);
     geometry().allocate(reserved);
 
-    VertexUpdater vertexUpdater{geometry().vertexDataAs<Geometry::Point2D>()};
+    RGBAVertexUpdater vertexUpdater{geometry().vertexDataAs<Geometry::RGBAColoredPoint2D>()};
+    const QVector4D lineColor(static_cast<float>(m_color.redF()),
+            static_cast<float>(m_color.greenF()),
+            static_cast<float>(m_color.blueF()),
+            static_cast<float>(m_color.alphaF()));
+    // Bars count from the first beat of the grid.
+    const auto firstGridBeat = trackBeats->cfirstmarker();
 
     const float boxBreadth = splitStemTracks
             ? rendererBreadth / static_cast<float>(mixxx::kMaxSupportedStems)
@@ -136,18 +157,29 @@ bool WaveformRenderBeat::preprocessInner() {
             for (int stemIdx = 0; stemIdx < mixxx::kMaxSupportedStems; ++stemIdx) {
                 const float posy1 = stemIdx * boxBreadth;
                 const float posy2 = posy1 + boxBreadth / 2.f;
-                vertexUpdater.addRectangle({x1, posy1}, {x2, posy2});
+                vertexUpdater.addRectangle({x1, posy1}, {x2, posy2}, lineColor);
             }
         } else {
             vertexUpdater.addRectangle({x1, 0.f},
-                    {x2, m_isSlipRenderer ? rendererBreadth / 2 : rendererBreadth});
+                    {x2, m_isSlipRenderer ? rendererBreadth / 2 : rendererBreadth},
+                    lineColor);
+        }
+        if (markers) {
+            const int beatInBar = static_cast<int>(((it - firstGridBeat) % kBeatsPerBar +
+                                                           kBeatsPerBar) %
+                    kBeatsPerBar);
+            const QVector4D& color = beatInBar == 0 ? kBarMarkerColor : kBeatMarkerColor;
+            const float left = x1 + 0.5f - kMarkerWidth / 2.f;
+            const float right = left + kMarkerWidth;
+            vertexUpdater.addRectangle({left, 0.f}, {right, kMarkerHeight}, color);
+            vertexUpdater.addRectangle(
+                    {left, rendererBreadth - kMarkerHeight}, {right, rendererBreadth}, color);
         }
     }
     markDirtyGeometry();
 
     DEBUG_ASSERT(reserved == vertexUpdater.index());
 
-    material().setUniform(1, m_color);
     markDirtyMaterial();
 
     return true;

@@ -1475,12 +1475,14 @@ bool WOverview::drawNextPixmapPart() {
     }
 
     if (m_type == OverviewType::Filtered) {
+        // The 3-band look draws it one-sided from the bottom, like RBXPORT and CDJs.
         waveformOverviewRenderer::drawWaveformPartLMH(
                 &painter,
                 pWaveform,
                 &m_actualCompletion,
                 nextCompletion,
-                m_signalColors);
+                m_signalColors,
+                WaveformSignalColors::threeBandColors());
     } else if (m_type == OverviewType::HSV) {
         waveformOverviewRenderer::drawWaveformPartHSV(
                 &painter,
